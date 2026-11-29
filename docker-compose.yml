@@ -9,7 +9,7 @@ services:
     init: false            # tini is already PID 1 in the image
     stop_grace_period: 15s
     environment:
-      RCON_PASSWORD: ${RCON_PASSWORD:?set RCON_PASSWORD}
+      RCON_PASSWORD: ${RCON_PASSWORD:-}   # empty = auto-generated, see /config/rcon_password
       SERVER_PASSWORD: ${SERVER_PASSWORD:-}
       SV_HOSTNAME: ${SV_HOSTNAME:-^1Emirhan ^7CoD2}
       SV_MAXCLIENTS: ${SV_MAXCLIENTS:-16}

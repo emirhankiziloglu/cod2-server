@@ -29,7 +29,7 @@ docker-compose.local.yml    Docker Desktop testi
 
 | Değişken | Zorunlu | Açıklama |
 |---|---|---|
-| `RCON_PASSWORD` | ✅ | En az 12 karakter. Rastgele uzun bir değer kullan |
+| `RCON_PASSWORD` | | En az 12 karakter. Boş bırakılırsa ilk açılışta rastgele üretilir ve `/config/rcon_password` dosyasına yazılır (okumak için: `docker exec <konteyner> cat /config/rcon_password`) |
 | `SERVER_PASSWORD` | | Oyuna giriş şifresi. Boş bırakılırsa sunucu herkese açık olur |
 | `SV_HOSTNAME` | | Sunucu adı (`^1` gibi renk kodları geçerli) |
 | `SV_MAXCLIENTS` | | Varsayılan 16 |

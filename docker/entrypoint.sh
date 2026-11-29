@@ -25,7 +25,16 @@ if [[ ! -f "$HOME_DIR/main/server.cfg" ]]; then
   cp /opt/defaults/server.cfg "$HOME_DIR/main/server.cfg"
 fi
 
-[[ -n "${RCON_PASSWORD:-}" && ${#RCON_PASSWORD} -ge 12 ]] || fail "RCON_PASSWORD must be set (min. 12 characters)."
+# RCON password: env wins; otherwise generate once and keep it in the volume
+# (read it with: docker exec <container> cat /config/rcon_password).
+if [[ -z "${RCON_PASSWORD:-}" ]]; then
+  if [[ ! -s "$HOME_DIR/rcon_password" ]]; then
+    (umask 077; tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 > "$HOME_DIR/rcon_password")
+    log "RCON_PASSWORD not set: generated one and stored it in $HOME_DIR/rcon_password"
+  fi
+  RCON_PASSWORD=$(cat "$HOME_DIR/rcon_password")
+fi
+(( ${#RCON_PASSWORD} >= 12 )) || fail "RCON_PASSWORD must be at least 12 characters."
 
 clean() { printf '%s' "$1" | tr -d '";\r\n'; }   # keep cfg syntax intact
 
