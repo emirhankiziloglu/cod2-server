@@ -1,0 +1,6 @@
+docker/*
+!docker/*.sh
+gamedata/
+graft/
+.git/
+*.md

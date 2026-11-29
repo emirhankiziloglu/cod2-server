@@ -1,0 +1,13 @@
+# Local test on Docker Desktop. Game data must be in a named volume
+# (the 32-bit engine can't read Windows bind mounts: 64-bit inode numbers).
+#   docker volume create cod2-gamedata-local  (then copy main/*.iwd into it)
+#   docker compose -p cod2local -f docker-compose.yml -f docker-compose.local.yml up -d
+services:
+  cod2:
+    image: cod2-server:local
+volumes:
+  cod2-gamedata:
+    name: cod2-gamedata-local
+    external: true
+  cod2-config:
+    name: cod2-config-local

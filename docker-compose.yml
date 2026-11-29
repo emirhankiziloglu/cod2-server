@@ -1,0 +1,53 @@
+# Call of Duty 2 dedicated server for Dokploy (Compose type).
+# Image is built by GitHub Actions and pushed to GHCR; Dokploy only pulls it.
+# Runtime secrets (RCON_PASSWORD, SERVER_PASSWORD) are set in Dokploy env.
+
+services:
+  cod2:
+    image: ${COD2_IMAGE:-ghcr.io/emirhankiziloglu/cod2-server:latest}
+    restart: unless-stopped
+    init: false            # tini is already PID 1 in the image
+    stop_grace_period: 15s
+    environment:
+      RCON_PASSWORD: ${RCON_PASSWORD:?set RCON_PASSWORD}
+      SERVER_PASSWORD: ${SERVER_PASSWORD:-}
+      SV_HOSTNAME: ${SV_HOSTNAME:-^1Emirhan ^7CoD2}
+      SV_MAXCLIENTS: ${SV_MAXCLIENTS:-16}
+      G_GAMETYPE: ${G_GAMETYPE:-tdm}
+      ENABLE_LEGACY_PROXIES: ${ENABLE_LEGACY_PROXIES:-1}
+      SV_NOMASTER: ${SV_NOMASTER:-0}
+    ports:
+      # Only UDP is needed. 28960 = 1.3 (main), 28961 = 1.2 proxy, 28962 = 1.0 proxy
+      - "28960:28960/udp"
+      - "28961:28961/udp"
+      - "28962:28962/udp"
+    volumes:
+      - cod2-gamedata:/data/main:ro     # original iw_*.iwd + localized_*.iwd
+      - cod2-config:/config             # server.cfg, games_mp.log, players/
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      nofile: { soft: 4096, hard: 4096 }
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 768M
+          pids: 128
+        reservations:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  cod2-gamedata:
+    name: cod2-gamedata
+  cod2-config:
+    name: cod2-config
