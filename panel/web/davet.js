@@ -11,6 +11,15 @@
     setTimeout(() => { $("#copy").textContent = "Kopyala"; }, 1800);
   };
 
+  $("#copySprint").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#sprintcmd").textContent); $("#copySprint").textContent = "Kopyalandı"; } catch {}
+    setTimeout(() => { $("#copySprint").textContent = "Kopyala"; }, 1800);
+  };
+  $("#copySnd").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#sndcmd").textContent); $("#copySnd").textContent = "Kopyalandı"; } catch {}
+    setTimeout(() => { $("#copySnd").textContent = "Kopyala"; }, 1800);
+  };
+
   async function load() {
     let d;
     try {

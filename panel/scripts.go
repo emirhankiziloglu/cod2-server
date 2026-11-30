@@ -162,7 +162,7 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 		}
 		want[p] = withMarker("allies="+allies+" axis="+axis, src)
 	}
-	if s.FxHits || s.FxAnnounce || s.FxAwards || s.FxStats || s.FunMode != "" || s.needsTeamLooks() {
+	if s.FxHits || s.FxAnnounce || s.FxAwards || s.FxStats || s.FunMode != "" || s.QuietAmbient || s.HiFiSound || s.Sprint || s.needsTeamLooks() {
 		fx := map[string][]byte{fxScriptPath: withMarker("hit feedback", panelFxScript)}
 		var fxErr error
 		for _, g := range fxGametypes {

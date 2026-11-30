@@ -33,6 +33,20 @@
       <p class="muted" id="pwline" hidden>Sunucu şifresi: <code id="pw"></code></p>
     </section>
 
+    <section class="card">
+      <h2>Shift ile depar</h2>
+      <p>Sunucuda depar açıksa Shift'e basılı tutup ileri koşunca birkaç saniye hızlı koşarsın. Bunun için Shift'i bir kez "nefes tut"a bağla; dipçik orta fare tuşuna (tekerlek tıklaması) geçer. Dürbünle nişan alırken Shift yine nefes tutar. Konsola yapıştır, kalıcıdır:</p>
+      <div class="copyrow"><code id="sprintcmd">/bind SHIFT +holdbreath; bind MOUSE3 +melee</code><button class="btn" id="copySprint" type="button">Kopyala</button></div>
+      <p class="muted">Orta fare tuşun el bombasıysa MOUSE3 yerine başka bir tuş yaz (ör. MOUSE4 ya da C). Eski haline döndürmek için: <code>/bind SHIFT +melee_breath</code></p>
+    </section>
+
+    <section class="card">
+      <h2>Daha iyi ses (isteğe bağlı)</h2>
+      <p>Oyun sesi varsayılan olarak 22 kHz; ayak sesleri 44 kHz'te çok daha net duyulur. Konsola bir kez yapıştır, kalıcıdır:</p>
+      <div class="copyrow"><code id="sndcmd">/snd_khz 44; snd_restart</code><button class="btn" id="copySnd" type="button">Kopyala</button></div>
+      <p class="muted">Kulaklık kullanıyorsan Windows'ta Ses ayarları → kulaklığın → Uzamsal ses → "Windows Sonic for Headphones" açmak da yönü ayırt etmeyi kolaylaştırır. Oyunun kendisi 7.1 çıkış vermez.</p>
+    </section>
+
     <section class="card" id="playersCard" hidden>
       <h2>Şu an oyunda</h2>
       <ul class="players" id="players"></ul>

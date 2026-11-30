@@ -37,6 +37,9 @@ type Settings struct {
 	FunMode      string            `json:"funMode"`    // "", gungame, headshots, pistols, snipers
 	LowGravity   bool              `json:"lowGravity"`
 	FastMove     bool              `json:"fastMove"`
+	QuietAmbient bool              `json:"quietAmbient"`    // stop map ambient loops (footsteps)
+	HiFiSound    bool              `json:"hifiSound"`       // push snd_khz 44 to clients
+	Sprint       bool              `json:"sprint"`          // hold-breath key sprints (zk_libcod setSpeed)
 	Disabled     []string          `json:"disabledWeapons"` // scr_allow_<id> 0
 	Allies       map[string]string `json:"allies"`          // map id -> allied nation, only maps that differ from stock
 	Axis         map[string]string `json:"axis"`            // map id -> axis nation, only maps that are not German
@@ -314,6 +317,9 @@ func (s *Settings) RenderCfg() string {
 	w("set panel_fx_awards %d       // _panel_fx.gsc: awards at match end", b2i(s.FxAwards))
 	w("set panel_fx_stats %d        // _panel_fx.gsc: own stats on TAB", b2i(s.FxStats))
 	w(`set panel_fun "%s"            // _panel_fx.gsc fun mode, read at map load`, s.FunMode)
+	w("set panel_quiet_ambient %d   // _panel_fx.gsc: no ambient loop, read at map load", b2i(s.QuietAmbient))
+	w("set panel_snd44 %d           // _panel_fx.gsc: clients get snd_khz 44", b2i(s.HiFiSound))
+	w("set panel_sprint %d          // _panel_fx.gsc: SHIFT (+holdbreath) sprint", b2i(s.Sprint))
 	grav, speed := 800, 190
 	if s.LowGravity {
 		grav = 350

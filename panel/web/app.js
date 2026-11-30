@@ -305,6 +305,9 @@ function quickActionsHtml(s) {
         <select class="input" id="qmMap">${mapOpts}</select>
         <select class="input" id="qmGt" aria-label="Oyun modu">${gtOpts}</select>
         <button class="btn" id="qmGo">${ic("play", "sm")}Şimdi yükle</button></div>
+      <div class="field"><label class="lbl" for="qfMode">Eğlence modu</label>
+        <div class="inline"><select class="input" id="qfMode">${state.meta.funModes.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select><button class="btn" id="qfGo">Uygula</button></div>
+        <span class="hint">Harita hemen yeniden yüklenir.</span></div>
       <div class="field"><label class="lbl" for="sayText">Oyunculara mesaj</label>
         <div class="inline"><input class="input" id="sayText" maxlength="150" placeholder="Örn. 5 dk sonra harita değişiyor"><button class="btn icon" id="sayGo" aria-label="Mesajı gönder">${ic("send", "sm")}</button></div></div>
     </div></div>`;
@@ -321,6 +324,13 @@ function wireQuickActions() {
     const m = $("#qmMap").value, g = $("#qmGt").value;
     if (!(await confirmDialog({ title: `${mapName(m)} yüklensin mi?`, text: `Mod: ${gtName(g)}. Mevcut maç hemen biter.`, confirm: "Yükle", danger: false }))) return;
     busy(e.target.closest("button"), async () => { await api("POST", "/api/map", { map: m, gametype: g }); toast("Harita yükleniyor…"); });
+  };
+  loadSettings().then((st) => { $("#qfMode").value = st.funMode || ""; }).catch(() => {});
+  $("#qfGo").onclick = async (e) => {
+    const v = $("#qfMode").value;
+    const name = state.meta.funModes.find((f) => f.id === v)?.name || v;
+    if (!(await confirmDialog({ title: `Eğlence modu: ${name}`, text: "Harita hemen yeniden yüklenir ve bu maçın skoru sıfırlanır.", confirm: "Uygula", danger: false }))) return;
+    busy(e.target.closest("button"), () => saveSettings((x) => { x.funMode = v; }, true));
   };
   const say = () => {
     const v = $("#sayText").value.trim();
@@ -410,7 +420,12 @@ async function pageMatch(main) {
       <div class="mt24">
       ${sw("lowGravity", "Düşük yerçekimi", "Daha yükseğe ve uzağa zıplanır", s.lowGravity)}
       ${sw("fastMove", "Hızlı koşu", "Herkes yaklaşık üçte bir daha hızlı koşar", s.fastMove)}
+      ${sw("sprint", "Depar (Shift ile koşma)", "Shift'e basılı tutup ileri koşunca ~4 saniye %35 daha hızlı koşulur, sonra dolması gerekir. Oyuncuların bir kez Shift'i +holdbreath'e bağlaması gerekir (davet sayfasında komutu var). Anında açılıp kapanır.", s.sprint)}
       </div>
+    </div>
+    <div class="section"><h3>Ses</h3><p class="hint">7.1 / surround her oyuncunun kendi bilgisayarında ayarlanır; sunucu değiştiremez. Bu iki ayar ayak seslerini duymayı kolaylaştırır.</p>
+      ${sw("quietAmbient", "Ortam sesini kapat", "Haritalardaki rüzgâr ve uzak savaş sesi döngüsü çalmaz, ayak sesleri belirginleşir. Bir sonraki haritada geçerli olur.", s.quietAmbient)}
+      ${sw("hifiSound", "Ses kalitesi 44 kHz", "Oyuncuların ses kalitesi 22 kHz'ten 44 kHz'e çıkar (ayak sesleri daha net). Oyuncunun ayarlarına kaydedilir, oyunu bir sonraki açışında geçerli olur.", s.hifiSound)}
     </div>
     ${saveBar({ reloadOption: true })}</form>`;
   $('#mf [name="ff"]').value = String(s.friendlyFire);
@@ -430,6 +445,7 @@ async function pageMatch(main) {
       x.forceRespawn = fd.has("forceRespawn"); x.allowVote = fd.has("allowVote");
       x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce"); x.fxAwards = fd.has("fxAwards"); x.fxStats = fd.has("fxStats");
       x.funMode = fd.get("fun") || ""; x.lowGravity = fd.has("lowGravity"); x.fastMove = fd.has("fastMove");
+      x.quietAmbient = fd.has("quietAmbient"); x.hifiSound = fd.has("hifiSound"); x.sprint = fd.has("sprint");
     }, $("#reloadNow").checked).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }

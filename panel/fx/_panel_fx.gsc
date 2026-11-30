@@ -9,6 +9,9 @@
 //   panel_fx_stats     own match stats on the TAB scoreboard         (live)
 //   panel_fx_awards    awards on the end-of-match scoreboard         (live)
 //   panel_fun          gungame / headshots / pistols / snipers       (map load)
+//   panel_quiet_ambient stop the map's ambient loop (footsteps)      (map load)
+//   panel_snd44        ask clients for 44 kHz sound (next game start) (on spawn)
+//   panel_sprint       hold the hold-breath key while running forward  (live)
 //
 // The TAB scoreboard and the end-of-match screen show the client cvar
 // cg_objectiveText (the game type's objective line). Script HUD elements
@@ -76,6 +79,12 @@ init()
 	}
 
 	teamLooks();
+
+	// The map script started its ambient loop (wind, distant battle);
+	// without it footsteps stand out much more.
+	if(getCvarInt("panel_quiet_ambient") == 1)
+		ambientStop(0);
+
 	level thread onPlayerConnect();
 }
 
@@ -264,8 +273,17 @@ onSpawned()
 	for(;;)
 	{
 		self waittill("spawned_player");
+		// CoD2 defaults to 22 kHz sound, which dulls footsteps. The client
+		// applies a new snd_khz on its next start and keeps it in its config.
+		if(getCvarInt("panel_snd44") == 1 && !isDefined(self.pfx_sndset))
+		{
+			self.pfx_sndset = true;
+			self setClientCvar("snd_khz", "44");
+		}
 		self.pfx_hitby = [];
 		self.pfx_hittime = [];
+		self setSpeed(0);
+		self thread sprintLoop();
 		self updateStatsText();
 		if(level.pfx_fun != "")
 			self thread funSpawn();
@@ -294,6 +312,78 @@ resetCounters()
 	self.panelfx_streak = 0;
 	self.panelfx_multi = 0;
 	self.panelfx_lastkill = -100000;
+}
+
+// ---------------------------------------------------------------- sprint
+// CoD2 has no sprint. With panel_sprint on, holding the hold-breath key
+// (players bind SHIFT to +holdbreath once; scoped breath holding still
+// works because sprint needs the sights down) while running forward,
+// standing and on the ground raises this player's speed through
+// zk_libcod's per-player setSpeed (0 = back to g_speed). The client
+// predicts with the speed in its player state, so movement stays smooth.
+// Stamina: about 4 s of sprint, about 8 s to refill; when it runs out the
+// key has to be released and some stamina recovered first.
+sprintLoop()
+{
+	self endon("disconnect");
+	self endon("killed_player");
+	self endon("spawned");
+
+	full = 80;              // ticks of 0.05 s
+	stamina = full;
+	sprinting = false;
+	exhausted = false;
+	for(;;)
+	{
+		wait 0.05;
+		if(getCvarInt("panel_sprint") != 1)
+		{
+			if(sprinting)
+			{
+				self setSpeed(0);
+				sprinting = false;
+			}
+			stamina = full;
+			exhausted = false;
+			continue;
+		}
+
+		held = self holdBreathButtonPressed();
+		if(exhausted && (!held || stamina < full / 4))
+		{
+			if(!held && stamina >= full / 4)
+				exhausted = false;
+		}
+
+		want = held && !exhausted && stamina > 0;
+		if(want)
+			want = self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && self isOnGround() && !self isMantling() && !self isUsingTurret();
+
+		if(want)
+		{
+			if(!sprinting)
+			{
+				base = getCvarInt("g_speed");
+				if(base <= 0)
+					base = 190;
+				self setSpeed(int(base * 1.35));
+				sprinting = true;
+			}
+			stamina--;
+			if(stamina <= 0)
+				exhausted = true;
+		}
+		else
+		{
+			if(sprinting)
+			{
+				self setSpeed(0);
+				sprinting = false;
+			}
+			if(stamina < full)
+				stamina = stamina + 0.5;
+		}
+	}
 }
 
 // ---------------------------------------------------------------- stats

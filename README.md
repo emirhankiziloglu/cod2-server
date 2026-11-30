@@ -69,6 +69,12 @@ docker-compose.local.yml    Docker Desktop testi
   - Sadece kafa: yalnızca kafa / kask isabetleri hasar verir.
   - Sadece tabanca, sadece keskin nişancı: herkes kendi ulusunun tabancası / dürbünlü tüfeğiyle doğar, yerden alınan silahlar geri alınır.
   - Düşük yerçekimi (`g_gravity 350`) ve hızlı koşu (`g_speed 250`) anında değişir.
+  - Panelde Genel bakış → Hızlı işlemler'de mod seçimi var; "Uygula" haritayı hemen yeniden yükler.
+- **Depar (Shift ile koşma)** (`panel_sprint`, anında): CoD2'de depar yok. Açıkken "nefes tut" tuşu (`+holdbreath`) basılıyken ileri, ayakta, yerde ve nişan almadan koşan oyuncunun hızı zk_libcod'un oyuncuya özel `setSpeed` işleviyle %35 artar. Yaklaşık 4 saniye sürer, 8 saniyede dolar; bitince tuş bırakılıp biraz dinlenmek gerekir. Oyuncuların bir kez `/bind SHIFT +holdbreath; bind MOUSE3 +melee` yapması gerekir (davet sayfasında var); sunucu oyuncunun tuşlarını değiştiremez.
+- **Ses** (Maç ayarları → Ses):
+  - Ortam sesini kapat (`panel_quiet_ambient`, harita yüklenirken): haritanın rüzgâr / uzak savaş döngüsü `ambientStop` ile durur, ayak sesleri belirginleşir. Ayak sesi eşiği (`player_footstepsThreshhold`) zaten en duyulur değerde (0).
+  - Ses kalitesi 44 kHz (`panel_snd44`): oyunculara doğduklarında `snd_khz 44` gönderilir (CoD2 varsayılanı 22 kHz). Oyuncunun ayarına kaydedilir, oyunu bir sonraki açışında geçerli olur. Davet sayfasında hemen geçerli olan `/snd_khz 44; snd_restart` komutu da var.
+  - 7.1 / surround: CoD2 en fazla stereo ve basit 3D ses verir; oyuncu tarafında Windows Sonic ya da benzeri kulaklık sanallaştırması kullanılabilir. Sunucu bunu değiştiremez.
 
   Panel, beş stok oyun modu betiğine (`ctf`, `tdm`, `sd`, `hq`, `dm`) dört tek satırlık kanca ekleyip `/config/main/maps/mp/gametypes/` altına yazar. Üç ayar da kapatılırsa bu dosyaları siler, sunucu tamamen stok betiklere döner.
   Yazılar oyunda tanımlı olmayan metinlerdir; istemci bunları olduğu gibi gösterir. Bir oyuncunun konsolunda `loc_warnings 1` açıksa yazılar `UNLOCALIZED(...)` ile sarılı görünür. Ayarlar cvar olduğu için açıp kapatmak devam eden maça hemen yansır; dosyaların kurulması ya da kaldırılması bir sonraki harita yüklemesinde geçerli olur.
