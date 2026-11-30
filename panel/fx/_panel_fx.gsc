@@ -551,17 +551,33 @@ updateStatsText()
 	if(isDefined(game["state"]) && game["state"] == "intermission")
 		return;
 	k = self stat("kills");
+	d = self stat("deaths");
 	hs = self stat("headshots");
 	pct = 0;
 	if(k > 0)
 		pct = int(hs * 100 / k);
-	t = goalText() + "   ^7Kills ^3" + k + "   ^7Deaths ^3" + self stat("deaths") + "   ^7Assists ^3" + self stat("assists");
-	t = t + "   ^7Headshots ^3" + hs + " ^7(" + pct + "%)   Best streak ^3" + self stat("streak");
+	sep = "  ^7|  ";
+	t = goalText() + "\n";
+	t = t + "^7Kills ^3" + k + sep + "Deaths ^3" + d + sep + "Assists ^3" + self stat("assists");
+	t = t + sep + "K/D ^3" + ratioText(k, d) + sep + "Headshots ^3" + hs + " ^7(" + pct + "%)";
+	t = t + sep + "Best streak ^3" + self stat("streak");
 	if(getCvar("g_gametype") == "ctf")
-		t = t + "   ^7Captures ^3" + self stat("captures") + "   ^7Returns ^3" + self stat("returns");
+		t = t + sep + "Flags ^3" + self stat("captures") + "^7 captured, ^3" + self stat("returns") + "^7 returned";
 	if(level.pfx_fun == "gungame")
-		t = t + "   ^7Gun game level ^3" + (self stat("gg") + 1) + "/" + level.pfx_gg.size;
+		t = t + sep + "Gun game level ^3" + (self stat("gg") + 1) + "/" + level.pfx_gg.size;
 	self setClientCvar("cg_objectiveText", t);
+}
+
+ratioText(k, d)
+{
+	if(d <= 0)
+		d = 1;
+	h = int(k * 100 / d);
+	whole = int(h / 100);
+	frac = h - whole * 100;
+	if(frac < 10)
+		return whole + ".0" + frac;
+	return whole + "." + frac;
 }
 
 goalText()
@@ -596,8 +612,8 @@ goalText()
 	if(level.pfx_fun != "")
 		name = name + " - " + funName();
 	if(lim > 0)
-		return "^3" + name + "^7, first to " + lim + unit + ".";
-	return "^3" + name + "^7.";
+		return "^3" + name + "^7  -  first to " + lim + unit;
+	return "^3" + name;
 }
 
 funName()
@@ -1096,18 +1112,14 @@ onMatchEnd()
 	waittillframeend;
 
 	players = getentarray("player", "classname");
-	t = winnerText(players);
-	t = t + awardRow(players, "score", "MVP");
-	t = t + awardRow(players, "kills", "Most kills");
-	t = t + awardRow(players, "headshots", "Headshots");
-	t = t + awardRow(players, "streak", "Best streak");
+	line1 = awardRow(players, "score", "MVP", "") + awardRow(players, "kills", "Most kills", "  ^7|  ") + awardRow(players, "headshots", "Headshots", "  ^7|  ");
+	third = awardRow(players, "assists", "Assists", "  ^7|  ");
 	if(getCvar("g_gametype") == "ctf")
-		t = t + awardRow(players, "captures", "Captures");
+		third = awardRow(players, "captures", "Flags captured", "  ^7|  ");
 	else if(level.pfx_fun == "gungame")
-		t = t + awardRow(players, "ggwins", "Gun game wins");
-	else
-		t = t + awardRow(players, "assists", "Assists");
-	t = t + awardRow(players, "deaths", "Most deaths");
+		third = awardRow(players, "ggwins", "Gun game wins", "  ^7|  ");
+	line2 = awardRow(players, "streak", "Best streak", "") + third + awardRow(players, "deaths", "Most deaths", "  ^7|  ");
+	t = winnerText(players) + "\n" + line1 + "\n" + line2;
 
 	for(i = 0; i < players.size; i++)
 		players[i] setClientCvar("cg_objectiveText", t);
@@ -1148,12 +1160,12 @@ nationTitle(n)
 	return "Germans";
 }
 
-awardRow(players, key, title)
+awardRow(players, key, title, sep)
 {
 	row = bestOf(players, key);
 	if(!isDefined(row))
 		return "";
-	return "  ^7| " + title + ": " + row["player"].name + " ^3" + row["value"];
+	return sep + "^7" + title + ": " + row["player"].name + " ^3" + row["value"];
 }
 
 bestOf(players, key)
