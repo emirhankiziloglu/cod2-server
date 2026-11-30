@@ -119,6 +119,7 @@ window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault()
 const gtName = (id) => state.meta?.gametypes.find((g) => g.id === id)?.name || (id || "").toUpperCase();
 const gtShort = (id) => state.meta?.gametypes.find((g) => g.id === id)?.short || (id || "").toUpperCase();
 const mapName = (id) => state.meta?.maps.find((m) => m.id === id)?.name || id;
+const NATION = { american: "Amerikan", british: "İngiliz", russian: "Rus" };
 
 // ------------------------------------------------------------------ boot
 async function boot() {
@@ -412,8 +413,14 @@ async function pageMatch(main) {
 async function pageMaps(main) {
   main.innerHTML = pageHead("Harita rotasyonu", "Hangi haritaların hangi sırayla oynanacağı") + `<div class="card card-pad"><div class="skel"></div></div>`;
   let s;
-  try { s = await loadSettings(); } catch (e) { main.innerHTML += `<div class="notice bad">${esc(e.message)}</div>`; return; }
+  try { s = await loadSettings(); await loadLive().catch(() => {}); } catch (e) { main.innerHTML += `<div class="notice bad">${esc(e.message)}</div>`; return; }
   let order = s.rotation.slice();
+  const allies = { ...(s.allies || {}) };
+  const teamSelect = (m) => {
+    const cur = allies[m.id] || m.allies;
+    const opts = state.meta.nations.map((n) => `<option value="${n}" ${n === cur ? "selected" : ""}>${NATION[n]}${n === m.allies ? " (orijinal)" : ""}</option>`).join("");
+    return `<select class="input team ${allies[m.id] ? "changed" : ""}" data-allies="${m.id}" aria-label="${esc(m.name)} müttefik takımı" title="Müttefik takımı">${opts}</select>`;
+  };
   const rest = state.meta.maps.map((m) => m.id).filter((id) => !order.includes(id));
   let all = order.concat(rest);
   const draw = () => {
@@ -424,6 +431,7 @@ async function pageMaps(main) {
         <input type="checkbox" data-on="${id}" ${on ? "checked" : ""} aria-label="${esc(mapName(id))} rotasyonda">
         <span class="pos">${pos}</span>
         <div class="t"><b>${esc(mapName(id))}</b><span class="mono">${esc(id)}</span></div>
+        ${teamSelect(state.meta.maps.find((m) => m.id === id) || { id, name: id, allies: "american" })}
         <button type="button" class="btn icon" data-up="${id}" ${!on || pos === 1 ? "disabled" : ""} aria-label="${esc(mapName(id))} yukarı taşı">${ic("up", "sm")}</button>
         <button type="button" class="btn icon" data-down="${id}" ${!on || pos === order.length ? "disabled" : ""} aria-label="${esc(mapName(id))} aşağı taşı">${ic("down", "sm")}</button>
         <button type="button" class="btn sm" data-play="${id}" title="Bu haritayı şimdi yükle">${ic("play", "sm")}<span class="hide-sm">Şimdi oyna</span></button></div>`;
@@ -435,6 +443,12 @@ async function pageMaps(main) {
       if (c.checked) order.push(id); else if (order.length > 1) order = order.filter((x) => x !== id); else { c.checked = true; toast("En az bir harita seçili kalmalı", true); return; }
       all = order.concat(all.filter((x) => !order.includes(x)));
       markDirty(); draw();
+    });
+    $$("[data-allies]").forEach((sel) => sel.onchange = () => {
+      const m = state.meta.maps.find((x) => x.id === sel.dataset.allies);
+      if (sel.value === m.allies) delete allies[m.id]; else allies[m.id] = sel.value;
+      sel.classList.toggle("changed", !!allies[m.id]);
+      markDirty();
     });
     const move = (id, d) => { const i = order.indexOf(id); const j = i + d; if (j < 0 || j >= order.length) return; [order[i], order[j]] = [order[j], order[i]]; all = order.concat(all.filter((x) => !order.includes(x))); markDirty(); draw(); $(`[data-${d < 0 ? "up" : "down"}="${id}"]`)?.focus(); };
     $$("[data-up]").forEach((b) => b.onclick = () => move(b.dataset.up, -1));
@@ -448,6 +462,7 @@ async function pageMaps(main) {
   main.innerHTML = pageHead("Harita rotasyonu", "Hangi haritaların hangi sırayla oynanacağı") + `<form id="rf" class="card">
     <div class="card-head"><div class="grow"><h2>Orijinal çok oyunculu haritalar</h2><p id="rotCount"></p></div>
       <button type="button" class="btn sm" id="allOn">Tümünü seç</button></div>
+    <p class="hint card-hint">Her haritanın müttefik takımını (Amerikan, İngiliz, Rus) seçebilirsin; karşı taraf hep Alman. Takım değişikliği o harita bir sonraki yüklendiğinde geçerli olur. Oyunculara bir şey kurdurmaz.</p>
     <div id="rotList"></div>
     <div class="section">${saveBar({ reloadOption: false })}</div></form>`;
   draw();
@@ -455,7 +470,13 @@ async function pageMaps(main) {
   $("#resetBtn").onclick = () => { dirty = false; render(); };
   $("#rf").addEventListener("submit", (e) => {
     e.preventDefault();
-    busy($("#saveBtn"), () => saveSettings((x) => { x.rotation = order.slice(); }, false).then(() => { $("#dirtyMark").hidden = true; }));
+    const curMap = state.live?.map;
+    const teamChangedHere = curMap && ((s.allies || {})[curMap] || "") !== (allies[curMap] || "");
+    busy($("#saveBtn"), () => saveSettings((x) => { x.rotation = order.slice(); x.allies = { ...allies }; }, false).then(() => {
+      $("#dirtyMark").hidden = true;
+      s.allies = { ...allies };
+      if (teamChangedHere) toast(`${mapName(curMap)} şu an oynanıyor: yeni takımı görmek için “Şimdi oyna” ile yeniden yükle.`);
+    }));
   });
 }
 

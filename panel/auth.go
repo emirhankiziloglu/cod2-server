@@ -34,11 +34,11 @@ type passwordHash struct {
 }
 
 type Auth struct {
-	dir     string
-	mu      sync.Mutex
-	hash    passwordHash
-	key     []byte
-	fails   map[string]*failRec
+	dir   string
+	mu    sync.Mutex
+	hash  passwordHash
+	key   []byte
+	fails map[string]*failRec
 }
 
 type failRec struct {

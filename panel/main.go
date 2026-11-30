@@ -29,6 +29,7 @@ const mapLoadWait = 12 * time.Second
 
 type App struct {
 	cfgDir   string // /config (shared with the game server)
+	gameDir  string // /data/main (stock iwd files, read-only)
 	game     *GameClient
 	auth     *Auth
 	mu       sync.Mutex // guards settings + file writes
@@ -74,7 +75,8 @@ func main() {
 	}
 	cfgDir := env("CONFIG_DIR", "/config")
 	app := &App{
-		cfgDir: cfgDir,
+		cfgDir:  cfgDir,
+		gameDir: env("GAME_DIR", "/data/main"),
 		game: &GameClient{
 			addr:   env("GAME_ADDR", "cod2:28960"),
 			pwFile: cfgDir + "/rcon_password",
@@ -200,6 +202,9 @@ func (a *App) persist() error {
 		return err
 	}
 	main := a.cfgDir + "/main"
+	if err := syncTeamOverrides(a.gameDir, main, a.settings.Allies); err != nil {
+		return err
+	}
 	if _, err := os.Stat(main + "/.panel-managed"); errors.Is(err, os.ErrNotExist) {
 		if _, err := os.Stat(main + "/server.cfg"); err == nil {
 			_ = os.Rename(main+"/server.cfg", main+"/server.cfg.pre-panel")
@@ -361,7 +366,7 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"maps": StockMaps, "gametypes": Gametypes,
+		"maps": StockMaps, "gametypes": Gametypes, "nations": AlliedNations,
 		"address": env("PUBLIC_ADDRESS", "cod2.emirhankiziloglu.com:28960"),
 	})
 }

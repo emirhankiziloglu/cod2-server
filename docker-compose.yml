@@ -68,6 +68,7 @@ services:
       SV_HOSTNAME: ${SV_HOSTNAME:-^1Emirhan ^7CoD2}
     volumes:
       - cod2-config:/config
+      - cod2-gamedata:/data/main:ro       # reads stock map scripts for per-map teams
     read_only: true
     cap_drop: [ALL]
     security_opt:

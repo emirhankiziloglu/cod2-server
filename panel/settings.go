@@ -18,43 +18,45 @@ type Limit struct {
 }
 
 type Settings struct {
-	Hostname     string           `json:"hostname"`
-	Motd         string           `json:"motd"`
-	JoinPassword string           `json:"joinPassword"`
-	MaxClients   int              `json:"maxClients"`
-	Gametype     string           `json:"gametype"`
-	Limits       map[string]Limit `json:"limits"`
-	Rotation     []string         `json:"rotation"`
-	FriendlyFire int              `json:"friendlyFire"` // 0 off, 1 on, 2 reflect, 3 shared
-	Killcam      bool             `json:"killcam"`
-	TeamBalance  bool             `json:"teamBalance"`
-	ForceRespawn bool             `json:"forceRespawn"`
-	AllowVote    bool             `json:"allowVote"`
-	Bans         []string         `json:"bans"`
+	Hostname     string            `json:"hostname"`
+	Motd         string            `json:"motd"`
+	JoinPassword string            `json:"joinPassword"`
+	MaxClients   int               `json:"maxClients"`
+	Gametype     string            `json:"gametype"`
+	Limits       map[string]Limit  `json:"limits"`
+	Rotation     []string          `json:"rotation"`
+	FriendlyFire int               `json:"friendlyFire"` // 0 off, 1 on, 2 reflect, 3 shared
+	Killcam      bool              `json:"killcam"`
+	TeamBalance  bool              `json:"teamBalance"`
+	ForceRespawn bool              `json:"forceRespawn"`
+	AllowVote    bool              `json:"allowVote"`
+	Allies       map[string]string `json:"allies"` // map id -> allied nation, only maps that differ from stock
+	Bans         []string          `json:"bans"`
 }
 
 type MapInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Allies string `json:"allies"` // the map's own allied nation
 }
 
 // Stock CoD2 1.3 multiplayer maps (all support every stock game type).
 var StockMaps = []MapInfo{
-	{"mp_toujane", "Toujane, Tunus"},
-	{"mp_matmata", "Matmata, Tunus"},
-	{"mp_carentan", "Carentan, Fransa"},
-	{"mp_dawnville", "St. Mere Eglise, Fransa"},
-	{"mp_burgundy", "Burgundy, Fransa"},
-	{"mp_farmhouse", "Beltot, Fransa"},
-	{"mp_brecourt", "Brecourt, Fransa"},
-	{"mp_breakout", "Villers-Bocage, Fransa"},
-	{"mp_trainstation", "Caen, Fransa"},
-	{"mp_rhine", "Wallendar, Almanya"},
-	{"mp_decoy", "El Alamein, Mısır"},
-	{"mp_downtown", "Moskova, Rusya"},
-	{"mp_leningrad", "Leningrad, Rusya"},
-	{"mp_railyard", "Stalingrad, Rusya"},
-	{"mp_harbor", "Rostov, Rusya"},
+	{"mp_toujane", "Toujane, Tunus", "british"},
+	{"mp_matmata", "Matmata, Tunus", "british"},
+	{"mp_carentan", "Carentan, Fransa", "american"},
+	{"mp_dawnville", "St. Mere Eglise, Fransa", "american"},
+	{"mp_burgundy", "Burgundy, Fransa", "american"},
+	{"mp_farmhouse", "Beltot, Fransa", "american"},
+	{"mp_brecourt", "Brecourt, Fransa", "american"},
+	{"mp_breakout", "Villers-Bocage, Fransa", "british"},
+	{"mp_trainstation", "Caen, Fransa", "american"},
+	{"mp_rhine", "Wallendar, Almanya", "american"},
+	{"mp_decoy", "El Alamein, Mısır", "british"},
+	{"mp_downtown", "Moskova, Rusya", "russian"},
+	{"mp_leningrad", "Leningrad, Rusya", "russian"},
+	{"mp_railyard", "Stalingrad, Rusya", "russian"},
+	{"mp_harbor", "Rostov, Rusya", "russian"},
 }
 
 type GametypeInfo struct {
@@ -100,6 +102,7 @@ func DefaultSettings() Settings {
 		TeamBalance:  true,
 		ForceRespawn: false,
 		AllowVote:    true,
+		Allies:       map[string]string{},
 		Bans:         []string{},
 	}
 }
@@ -185,6 +188,11 @@ func (s *Settings) Normalize() error {
 	if s.FriendlyFire < 0 || s.FriendlyFire > 3 {
 		return errors.New("Geçersiz dost ateşi ayarı")
 	}
+	allies, err := normalizeAllies(s.Allies)
+	if err != nil {
+		return err
+	}
+	s.Allies = allies
 	var bans []string
 	seenIP := map[string]bool{}
 	for _, b := range s.Bans {
@@ -279,6 +287,8 @@ func (s *Settings) RenderCfg() string {
 	w("set scr_spectateenemy 0")
 	w("set g_deadChat 1")
 	w("set sv_voice 1")
+	w(`set scr_allies ""             // per-map teams are set in the map scripts`)
+	w(`set scr_axis ""`)
 	w("")
 	w("// ---- game type limits")
 	for _, g := range Gametypes {
