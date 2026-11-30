@@ -17,30 +17,73 @@ Call of Duty 2 **1.3** Linux dedicated server + **[zk_libcod](https://github.com
 
 ```
 Dockerfile                  build: Ubuntu 24.04 + gcc-multilib → libcod2.so ; runtime: Ubuntu 24.04 i386 libs, non-root
-docker/entrypoint.sh        config bootstrap, secrets.cfg, proxy, log tail
+docker/entrypoint.sh        config bootstrap, secrets.cfg, proxy, log rotation, donma bekçisi (watchdog)
 docker/healthcheck.sh       UDP getinfo
-config/server.cfg           varsayılan ayarlar (ilk açılışta /config/main/server.cfg'ye kopyalanır)
-docker-compose.yml          Dokploy (Compose) dosyası
+config/server.cfg           panel yokken kullanılan varsayılan ayarlar
+panel/                      web paneli (Go, tek binary, arayüz gömülü)
+docker-compose.yml          Dokploy (Compose) dosyası: cod2 + panel
 docker-compose.local.yml    Docker Desktop testi
 .github/workflows/build-deploy.yml
 ```
+
+## Web paneli
+
+**https://cod2.emirhankiziloglu.com**: Traefik üzerinden HTTPS, Let's Encrypt sertifikası.
+
+| Sayfa | Ne yapılır |
+|---|---|
+| Genel bakış | Durum, oyuncular (skor, ping, IP), at / yasakla, harita değiştir, haritayı yeniden başlat, sonraki harita, oyunculara mesaj |
+| Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama |
+| Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna" |
+| Olay günlüğü | Öldürmeler, sohbet, giriş-çıkış, bayrak olayları (canlı) |
+| Yasaklar | IP yasaklarını ekleme ve kaldırma (kalıcı) |
+| Konsol | Doğrudan RCON komutu |
+| Sunucu ayarları | Sunucu adı, giriş şifresi, oyuncu sınırı, karşılama mesajı, panel şifresi, sunucuyu yeniden başlatma |
+
+**Nasıl çalışır:**
+- Ayarlar `/config/panel/settings.json` dosyasında durur.
+- Panel bundan `/config/main/server.cfg` dosyasını üretir, ardından RCON ile `exec server.cfg` çalıştırır.
+- Süre, skor, şifre ve sunucu adı değişiklikleri anında geçerli olur. Oyun modu ve oyuncu sınırı sonraki haritada (ya da "haritayı hemen yeniden yükle" seçilirse hemen) değişir.
+
+**Panel şifresi:** İlk açılışta rastgele üretilir. Okumak için:
+```bash
+ssh dokploy-server docker exec cod2-server-m6h2rj-panel-1 cat /config/panel/admin_password
+```
+Şifre paneldeki *Sunucu ayarları → Panel şifresi* bölümünden değiştirilir; değiştirilince bu dosya silinir. İstersen Dokploy env'e `PANEL_PASSWORD` de verebilirsin; bu yalnızca ilk kurulumda kullanılır.
+
+**Güvenlik:**
+- Şifre PBKDF2-SHA256 (210k tur) ile saklanır.
+- Oturum çerezi imzalı, `HttpOnly`, `Secure` ve `SameSite=Strict`.
+- Her değişiklik isteğinde CSRF başlığı (`X-Panel`) aranır.
+- 5 hatalı girişten sonra o IP 15 dakika kilitlenir.
+- Sıkı CSP uygulanır.
+- Tüm işlemler `/config/panel/audit.log` dosyasına yazılır.
+
+## Kararlılık ve ping ayarları
+
+- **`sv_fps 20`:** CoD2'nin oyun mantığı 20 Hz'e göre yazılmış. Değiştirmek animasyonları ve fiziği bozar.
+- **`g_forceRate 25000`, `g_forceSnaps 20` (zk_libcod):** Düşük `rate` ayarıyla gelen bir oyuncu bile tam bant genişliği ve saniyede 20 güncelleme alır. Takılma ve ışınlanma gibi hissetmenin en yaygın sebebi buydu.
+- **`cpu_shares: 4096`:** Sunucudaki diğer siteler CPU'yu sıkıştırdığında oyun sunucusu önceliklidir. Limit 2 CPU, 768 MB.
+- **Donma bekçisi:** Sunucu 1 dakika boyunca sorguya cevap vermezse süreç öldürülür ve konteyner ~20 saniyede yeniden açılır (testte 75 sn). Çökme durumunda Docker zaten yeniden başlatır.
+- **Log döndürme:** `games_mp.log` ve `console_mp_server.log` 20 MB'ı geçince açılışta `.1` uzantısıyla kenara alınır.
+- **Oyundan atılmaya karşı:** `sv_timeout 240` (4 dk sessizlikten önce atmaz), `g_inactivity 0` (AFK atma kapalı), `sv_allowDownload 0` (stok haritalar, indirme yok).
+- **Portlar yalnızca IPv4'te yayınlanıyor:** IPv6 trafiği Docker proxy'sinden geçip "iç ağ" gibi görünür ve rate-limit'i atlatırdı.
 
 ## Ortam değişkenleri (Dokploy → Environment)
 
 | Değişken | Zorunlu | Açıklama |
 |---|---|---|
 | `RCON_PASSWORD` | | En az 12 karakter. Boş bırakılırsa ilk açılışta rastgele üretilir ve `/config/rcon_password` dosyasına yazılır (okumak için: `docker exec <konteyner> cat /config/rcon_password`) |
-| `SERVER_PASSWORD` | | Oyuna giriş şifresi. Boş bırakılırsa sunucu herkese açık olur |
-| `SV_HOSTNAME` | | Sunucu adı (`^1` gibi renk kodları geçerli) |
-| `SV_MAXCLIENTS` | | Varsayılan 16 |
-| `G_GAMETYPE` | | Başlangıç modu `tdm`, `dm` veya `sd` (rotasyon `server.cfg`'de) |
+| `SERVER_PASSWORD`, `SV_HOSTNAME`, `SV_MAXCLIENTS`, `G_GAMETYPE` | | Yalnızca ilk kurulumda kullanılır. Panel devreye girdikten sonra bu ayarlar panelden yönetilir; env'deki değerler yok sayılır |
+| `PANEL_PASSWORD` | | Panel şifresi (yalnızca ilk kurulumda). Boşsa rastgele üretilir |
+| `PANEL_DOMAIN` | | Panelin adresi, varsayılan `cod2.emirhankiziloglu.com` |
 | `ENABLE_LEGACY_PROXIES` | | `1` (varsayılan) 1.2 için 28961, 1.0 için 28962 portunu açar |
 | `SV_NOMASTER` | | `1` sunucuyu oyun içi listeden gizler |
 | `CDKEY_AUTH` | | `0` (varsayılan): CD key doğrulaması tamamen kapalı, key fark etmeksizin herkes girer. `1`: Activision doğrulaması açık |
 
 ## Portlar
 
-Yalnızca **UDP 28960** (1.3), **28961** (1.2 proxy) ve **28962** (1.0 proxy) gerekir. TCP portu ve Traefik kullanılmaz.
+Oyun için yalnızca **UDP 28960** (1.3), **28961** (1.2 proxy) ve **28962** (1.0 proxy) gerekir. Panel, Dokploy'un Traefik'i üzerinden 80/443 portlarını kullanır; ayrıca port açılmaz.
 
 ## Volume'lar
 
@@ -62,13 +105,9 @@ docker run --rm -v /root/cod2-upload:/src:ro -v cod2-gamedata:/dst alpine \
 
 ## Ayar değiştirme
 
-```bash
-ssh dokploy-server
-docker run --rm -it -v cod2-config:/c alpine vi /c/main/server.cfg
-```
-Sonra Dokploy'dan **Restart** et ya da RCON ile `exec server.cfg` çalıştır.
+Ayarları **web panelinden** değiştir. `server.cfg` panel tarafından üretilir; elle yapılan değişiklikler bir sonraki kayıtta üzerine yazılır.
 
-RCON (oyun konsolunda, `~`):
+RCON oyun içinden de kullanılabilir (konsol `~`):
 ```
 /rcon login <RCON_PASSWORD>
 /rcon status

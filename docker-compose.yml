@@ -1,6 +1,6 @@
-# Call of Duty 2 dedicated server for Dokploy (Compose type).
-# Image is built by GitHub Actions and pushed to GHCR; Dokploy only pulls it.
-# Runtime secrets (RCON_PASSWORD, SERVER_PASSWORD) are set in Dokploy env.
+# Call of Duty 2 dedicated server + web panel for Dokploy (Compose type).
+# Images are built by GitHub Actions and pushed to GHCR; Dokploy only pulls.
+# Game settings are managed in the web panel (https://cod2.emirhankiziloglu.com).
 
 services:
   cod2:
@@ -11,21 +11,24 @@ services:
     stop_grace_period: 15s
     environment:
       RCON_PASSWORD: ${RCON_PASSWORD:-}   # empty = auto-generated, see /config/rcon_password
+      # The four below only seed a fresh install; afterwards the panel owns them.
       SERVER_PASSWORD: ${SERVER_PASSWORD:-}
       SV_HOSTNAME: ${SV_HOSTNAME:-^1Emirhan ^7CoD2}
       SV_MAXCLIENTS: ${SV_MAXCLIENTS:-16}
-      G_GAMETYPE: ${G_GAMETYPE:-tdm}
+      G_GAMETYPE: ${G_GAMETYPE:-ctf}
       ENABLE_LEGACY_PROXIES: ${ENABLE_LEGACY_PROXIES:-1}
       SV_NOMASTER: ${SV_NOMASTER:-0}
       CDKEY_AUTH: ${CDKEY_AUTH:-0}         # 0 = no CD key check, anyone can join
     ports:
-      # Only UDP is needed. 28960 = 1.3 (main), 28961 = 1.2 proxy, 28962 = 1.0 proxy
-      - "28960:28960/udp"
-      - "28961:28961/udp"
-      - "28962:28962/udp"
+      # UDP only, IPv4 only (keeps players' real IPs visible to the rate
+      # limiter; IPv6 would go through docker-proxy and look internal).
+      # 28960 = 1.3 (main), 28961 = 1.2 proxy, 28962 = 1.0 proxy
+      - "0.0.0.0:28960:28960/udp"
+      - "0.0.0.0:28961:28961/udp"
+      - "0.0.0.0:28962:28962/udp"
     volumes:
       - cod2-gamedata:/data/main:ro     # original iw_*.iwd + localized_*.iwd
-      - cod2-config:/config             # server.cfg, games_mp.log, players/
+      - cod2-config:/config             # server.cfg, logs, players/, panel data
     read_only: true
     tmpfs:
       - /tmp:size=16m
@@ -34,10 +37,13 @@ services:
       - no-new-privileges:true
     ulimits:
       nofile: { soft: 4096, hard: 4096 }
+    # CPU priority over the web apps on this host when the CPU is busy
+    # (cgroup weight; default is 1024). Prevents lag spikes under load.
+    cpu_shares: 4096
     deploy:
       resources:
         limits:
-          cpus: "1.5"
+          cpus: "2.0"
           memory: 768M
           pids: 128
         reservations:
@@ -47,6 +53,53 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+    networks: [default]
+
+  panel:
+    image: ${PANEL_IMAGE:-ghcr.io/emirhankiziloglu/cod2-panel:latest}
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      GAME_ADDR: cod2:28960
+      PUBLIC_ADDRESS: ${PUBLIC_ADDRESS:-cod2.emirhankiziloglu.com:28960}
+      RCON_PASSWORD: ${RCON_PASSWORD:-}   # empty = read /config/rcon_password
+      PANEL_PASSWORD: ${PANEL_PASSWORD:-} # empty = generated, see /config/panel/admin_password
+      SERVER_PASSWORD: ${SERVER_PASSWORD:-}   # seeds the join password once
+      SV_HOSTNAME: ${SV_HOSTNAME:-^1Emirhan ^7CoD2}
+    volumes:
+      - cod2-config:/config
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpu_shares: 256
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 64M
+          pids: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    networks: [default, dokploy-network]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.cod2panel-web.rule=Host(`${PANEL_DOMAIN:-cod2.emirhankiziloglu.com}`)
+      - traefik.http.routers.cod2panel-web.entrypoints=web
+      - traefik.http.routers.cod2panel-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.cod2panel.rule=Host(`${PANEL_DOMAIN:-cod2.emirhankiziloglu.com}`)
+      - traefik.http.routers.cod2panel.entrypoints=websecure
+      - traefik.http.routers.cod2panel.tls.certresolver=letsencrypt
+      - traefik.http.services.cod2panel.loadbalancer.server.port=8080
+
+networks:
+  default:
+  dokploy-network:
+    external: true
 
 volumes:
   cod2-gamedata:
