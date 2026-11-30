@@ -16,6 +16,7 @@ services:
       G_GAMETYPE: ${G_GAMETYPE:-tdm}
       ENABLE_LEGACY_PROXIES: ${ENABLE_LEGACY_PROXIES:-1}
       SV_NOMASTER: ${SV_NOMASTER:-0}
+      CDKEY_AUTH: ${CDKEY_AUTH:-0}         # 0 = no CD key check, anyone can join
     ports:
       # Only UDP is needed. 28960 = 1.3 (main), 28961 = 1.2 proxy, 28962 = 1.0 proxy
       - "28960:28960/udp"

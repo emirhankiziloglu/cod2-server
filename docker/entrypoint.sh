@@ -58,11 +58,17 @@ if [[ "${ENABLE_LEGACY_PROXIES:-1}" == "1" ]]; then
                +set sv_proxyForwardAddress_1_0 "127.0.0.1:$PORT")
 fi
 
+# ---- CD key authorization -----------------------------------------------
+# CDKEY_AUTH=0 (default): no Activision key check at all (sv_noAuthorize) and
+# a "deny" from the master is turned into "accept" (sv_cracked). Every player
+# joins with GUID 0, so ban by IP (addip / g_banIPs), not by GUID.
+if [[ "${CDKEY_AUTH:-0}" == "1" ]]; then no_auth=0; else no_auth=1; fi
+
 # ---- stream the game log (kills, joins, chat) to stdout -----------------
 touch "$HOME_DIR/main/games_mp.log"
 tail -n0 -F "$HOME_DIR/main/games_mp.log" 2>/dev/null | sed -u 's/^/[game] /' &
 
-log "Starting CoD2 1.3 + zk_libcod on UDP $PORT (proxies: ${ENABLE_LEGACY_PROXIES:-1})"
+log "Starting CoD2 1.3 + zk_libcod on UDP $PORT (proxies: ${ENABLE_LEGACY_PROXIES:-1}, cdkey auth: $((1-no_auth)))"
 cd "$SERVER_DIR"
 export LD_PRELOAD="$SERVER_DIR/libcod2.so"
 exec ./cod2_lnxded \
@@ -74,6 +80,8 @@ exec ./cod2_lnxded \
   +set com_hunkMegs "${COM_HUNKMEGS:-256}" \
   +set sv_noMaster "${SV_NOMASTER:-0}" \
   +set sv_authorizeTimeout "${SV_AUTHORIZE_TIMEOUT:-5000}" \
+  +set sv_noAuthorize "$no_auth" \
+  +set sv_cracked "$no_auth" \
   +set sv_punkbuster 0 \
   "${proxy_args[@]}" \
   +exec server.cfg \

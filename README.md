@@ -36,6 +36,7 @@ docker-compose.local.yml    Docker Desktop testi
 | `G_GAMETYPE` | | Başlangıç modu `tdm`, `dm` veya `sd` (rotasyon `server.cfg`'de) |
 | `ENABLE_LEGACY_PROXIES` | | `1` (varsayılan) 1.2 için 28961, 1.0 için 28962 portunu açar |
 | `SV_NOMASTER` | | `1` sunucuyu oyun içi listeden gizler |
+| `CDKEY_AUTH` | | `0` (varsayılan): CD key doğrulaması tamamen kapalı, key fark etmeksizin herkes girer. `1`: Activision doğrulaması açık |
 
 ## Portlar
 
@@ -88,9 +89,13 @@ RCON (oyun konsolunda, `~`):
 ## CD key / master server
 
 - `cod2master.activision.com` (Demonware, 185.34.107.159) hâlâ çalışıyor. Heartbeat'ler gidiyor ve sunucu oyun içi listede görünür.
-- Geçerli CD key'li (Steam/perakende) oyuncular normal bağlanır. Auth sunucusu yanıt vermezse zk_libcod 20 dakika yerine 5 saniye bekler, sonra oyuncu GUID 0 ile girer.
-- **"CD Key is already in use"**: iki kişi aynı key ile oynuyorsa olur. Herkesin kendi key'i olmalı. Key'i değiştirdiysen oyunu yeniden başlat ve 1–2 dakika bekle.
-- **"Invalid CD key" (Steam)**: Steam kütüphanesinde *CD Key'i görüntüle* seçip oyunda Options → *CD Key*'e gir. Ya da oyunu bir kez Steam üzerinden başlat (registry'ye yazılır).
+- **CD key doğrulaması varsayılan olarak kapalı** (`CDKEY_AUTH=0`):
+  - `sv_noAuthorize 1`: sunucu bağlanan oyuncu için Activision'a hiç sormaz, challenge'ı hemen verir.
+  - `sv_cracked 1`: yedek olarak master'dan "deny" gelse bile oyuncu kabul edilir.
+  - Sonuç: key geçersiz, kopya veya başkasıyla aynı olsa da herkes girer; "CD Key is already in use" / "Invalid CD key" hataları sunucu tarafında oluşmaz.
+  - Yan etkisi: tüm oyuncuların GUID'i 0 olur. Ban için GUID yerine IP kullan: `/rcon addip <ip>` (zk_libcod `g_banIPs`, en fazla 63 IP) ya da `/rcon kick <isim>`.
+- Doğrulamayı geri açmak için Dokploy env'e `CDKEY_AUTH=1` yazıp Deploy et. Açıkken auth sunucusu yanıt vermezse zk_libcod 20 dakika yerine 5 saniye bekler.
+- Sunucu, key doğrulaması kapalıyken de oyun içi listede (Activision master) görünmeye devam eder.
 
 ## Arkadaşlar nasıl bağlanır?
 
