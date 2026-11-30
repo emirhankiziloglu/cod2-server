@@ -50,8 +50,26 @@ var fxHooks = []hook{
 		`eAttacker thread maps\mp\gametypes\_panel_fx::damageFeedback(self, sHitLoc, sMeansOfDeath);`},
 	literalHook(`obituary(self, attacker, sWeapon, sMeansOfDeath);`,
 		` level thread maps\mp\gametypes\_panel_fx::onPlayerKilled(self, attacker, sMeansOfDeath);`),
+	// headshots-only fun mode: may drop the damage before stock handles it
+	{regexp.MustCompile(`(?m)^Callback_PlayerDamage\(eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, psOffsetTime\)(\r?\n)\{`),
+		`Callback_PlayerDamage(eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, psOffsetTime)${1}{ if(self maps\mp\gametypes\_panel_fx::blockDamage(eAttacker, sMeansOfDeath, sHitLoc)) return;`},
 	{regexp.MustCompile(`(?m)^endMap\(\)(\r?\n)\{`),
 		`endMap()${1}{ level thread maps\mp\gametypes\_panel_fx::onMatchEnd();`},
+}
+
+// CTF flag events for callouts and capture / return stats.
+func patchCTF(b []byte) ([]byte, error) {
+	var err error
+	for _, r := range [][2]string{
+		{`other.score += 10;`, `other.score += 10; level thread maps\mp\gametypes\_panel_fx::onFlag("capture", other);`},
+		{`other.score += 2;`, `other.score += 2; level thread maps\mp\gametypes\_panel_fx::onFlag("return", other);`},
+		{`other pickupFlag(self);`, `other pickupFlag(self); level thread maps\mp\gametypes\_panel_fx::onFlag("take", other);`},
+	} {
+		if b, err = replaceOnce(b, r[0], r[1]); err != nil {
+			return nil, err
+		}
+	}
+	return b, nil
 }
 
 func patchGametype(src []byte) ([]byte, error) {
@@ -144,7 +162,7 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 		}
 		want[p] = withMarker("allies="+allies+" axis="+axis, src)
 	}
-	if s.FxHits || s.FxAnnounce || s.FxAwards || s.needsTeamLooks() {
+	if s.FxHits || s.FxAnnounce || s.FxAwards || s.FxStats || s.FunMode != "" || s.needsTeamLooks() {
 		fx := map[string][]byte{fxScriptPath: withMarker("hit feedback", panelFxScript)}
 		var fxErr error
 		for _, g := range fxGametypes {
@@ -155,6 +173,9 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 			}
 			if err == nil {
 				src, err = patchAxisConcat(src, -1)
+			}
+			if err == nil && g == "ctf" {
+				src, err = patchCTF(src)
 			}
 			if err != nil {
 				fxErr = fmt.Errorf("vuruş efektleri (%s): %w", g, err)

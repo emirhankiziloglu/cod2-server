@@ -33,7 +33,7 @@ docker-compose.local.yml    Docker Desktop testi
 | Sayfa | Ne yapılır |
 |---|---|
 | Genel bakış | Durum, oyuncular (skor, ping, IP), at / yasakla, harita değiştir, haritayı yeniden başlat, sonraki harita, oyunculara mesaj |
-| Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama; vuruş hissi (gelişmiş vuruş işaretleri, öldürme duyuruları) |
+| Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama; vuruş hissi (vuruş işaretleri, öldürme yazıları, TAB istatistikleri, maç sonu ödülleri); eğlence modu (Gun Game, sadece kafa, sadece tabanca, sadece keskin nişancı, düşük yerçekimi, hızlı koşu) |
 | Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna", her harita için iki tarafın ulusu (Müttefik: Amerikan / İngiliz / Rus; Mihver: Alman / Amerikan / İngiliz / Rus) |
 | Silahlar | 23 stok silah ve bombayı tek tek ya da sınıf sınıf (ör. tüm keskin nişancı tüfekleri) açma / kapatma |
 | Olay günlüğü | Öldürmeler, sohbet, giriş-çıkış, bayrak olayları (canlı) |
@@ -58,7 +58,17 @@ docker-compose.local.yml    Docker Desktop testi
   - Öldürme yazıları (`panel_fx_announce`):
     - öldürene, nişangâhın hemen altında iki satırlık küçük ve renkli yazı: HEADSHOT, DOUBLE / TRIPLE / MULTI KILL (4 saniye içinde), 5-10-15… KILL STREAK, FIRST BLOOD;
     - herkese, sol alttaki akışta: ilk kan, seriler ve 5+ serinin bitişi.
-  - Maç sonu ödülleri (`panel_fx_awards`): maç bitince ekranın alt ortasında MVP (en yüksek skor), en çok öldüren, en çok kafa vuran, en uzun seri ve en çok ölen. Sayımlar S&D raundları boyunca birikir, her yeni haritada sıfırlanır.
+    - CTF'te: bayrak alındı / kaçırıldı / kurtarıldı yazıları, bayrak taşıyanı öldürene FLAG CARRIER DOWN.
+    - Asist: son 10 saniyede kurbana hasar veren takım arkadaşına ASSIST yazısı ve sayısı.
+  - TAB istatistikleri (`panel_fx_stats`): skor tablosunun üst satırında (oyun modunun hedef cümlesinin yerinde) herkesin kendi öldürme, ölüm, asist, kafa vuruşu (yüzdesiyle), en uzun seri ve CTF'te bayrak sayıları.
+  - Maç sonu ödülleri (`panel_fx_awards`): maç sonu skor tablosunun aynı satırında kazanan ve skor, MVP, en çok öldüren, kafa vuruşu, en uzun seri, bayrak (CTF) ya da asist, en çok ölen. Ayrıca oyun kaydına `PFX;awards;…` satırı düşer.
+  - Sayımlar S&D raundları boyunca birikir, her yeni haritada sıfırlanır.
+  - Neden o satır: CoD2 maç sonu ekranında (intermission) betik HUD öğelerini hiç çizmez, yalnızca skor tablosunu ve `cg_objectiveText` istemci cvar'ını gösterir.
+- **Eğlence modu** (`panel_fun`, harita yüklenirken okunur):
+  - Gun Game: 14 silahlık sıra, son silahla (Luger) öldüren kazanır ve herkes baştan başlar; bıçakla (dipçikle) öldürülen bir seviye düşer.
+  - Sadece kafa: yalnızca kafa / kask isabetleri hasar verir.
+  - Sadece tabanca, sadece keskin nişancı: herkes kendi ulusunun tabancası / dürbünlü tüfeğiyle doğar, yerden alınan silahlar geri alınır.
+  - Düşük yerçekimi (`g_gravity 350`) ve hızlı koşu (`g_speed 250`) anında değişir.
 
   Panel, beş stok oyun modu betiğine (`ctf`, `tdm`, `sd`, `hq`, `dm`) dört tek satırlık kanca ekleyip `/config/main/maps/mp/gametypes/` altına yazar. Üç ayar da kapatılırsa bu dosyaları siler, sunucu tamamen stok betiklere döner.
   Yazılar oyunda tanımlı olmayan metinlerdir; istemci bunları olduğu gibi gösterir. Bir oyuncunun konsolunda `loc_warnings 1` açıksa yazılar `UNLOCALIZED(...)` ile sarılı görünür. Ayarlar cvar olduğu için açıp kapatmak devam eden maça hemen yansır; dosyaların kurulması ya da kaldırılması bir sonraki harita yüklemesinde geçerli olur.

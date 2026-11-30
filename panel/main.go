@@ -387,7 +387,7 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"maps": StockMaps, "gametypes": Gametypes, "nations": AlliedNations, "axisNations": AxisNations, "weapons": Weapons,
+		"maps": StockMaps, "gametypes": Gametypes, "nations": AlliedNations, "axisNations": AxisNations, "weapons": Weapons, "funModes": FunModes,
 		"address": env("PUBLIC_ADDRESS", "cod2.emirhankiziloglu.com:28960"),
 	})
 }

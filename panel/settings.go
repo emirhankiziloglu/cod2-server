@@ -30,9 +30,13 @@ type Settings struct {
 	TeamBalance  bool              `json:"teamBalance"`
 	ForceRespawn bool              `json:"forceRespawn"`
 	AllowVote    bool              `json:"allowVote"`
-	FxHits       bool              `json:"fxHits"`          // coloured hitmarkers + headshot sound
-	FxAnnounce   bool              `json:"fxAnnounce"`      // HEADSHOT / multi kill / streak callouts
-	FxAwards     bool              `json:"fxAwards"`        // awards panel at match end
+	FxHits       bool              `json:"fxHits"`     // coloured hitmarkers + headshot sound
+	FxAnnounce   bool              `json:"fxAnnounce"` // HEADSHOT / multi kill / streak callouts
+	FxAwards     bool              `json:"fxAwards"`   // awards on the end-of-match scoreboard
+	FxStats      bool              `json:"fxStats"`    // own match stats on the TAB scoreboard
+	FunMode      string            `json:"funMode"`    // "", gungame, headshots, pistols, snipers
+	LowGravity   bool              `json:"lowGravity"`
+	FastMove     bool              `json:"fastMove"`
 	Disabled     []string          `json:"disabledWeapons"` // scr_allow_<id> 0
 	Allies       map[string]string `json:"allies"`          // map id -> allied nation, only maps that differ from stock
 	Axis         map[string]string `json:"axis"`            // map id -> axis nation, only maps that are not German
@@ -110,6 +114,7 @@ func DefaultSettings() Settings {
 		FxHits:       true,
 		FxAnnounce:   true,
 		FxAwards:     true,
+		FxStats:      true,
 		Disabled:     []string{},
 		Allies:       map[string]string{},
 		Axis:         map[string]string{},
@@ -197,6 +202,9 @@ func (s *Settings) Normalize() error {
 	s.Rotation = rot
 	if s.FriendlyFire < 0 || s.FriendlyFire > 3 {
 		return errors.New("Geçersiz dost ateşi ayarı")
+	}
+	if !validFunMode(s.FunMode) {
+		return errors.New("Geçersiz eğlence modu")
 	}
 	s.Disabled = normalizeDisabled(s.Disabled)
 	if len(s.Disabled) == len(Weapons) {
@@ -304,6 +312,17 @@ func (s *Settings) RenderCfg() string {
 	w("set panel_fx_hits %d         // _panel_fx.gsc: hitmarkers + headshot sound", b2i(s.FxHits))
 	w("set panel_fx_announce %d     // _panel_fx.gsc: kill callouts", b2i(s.FxAnnounce))
 	w("set panel_fx_awards %d       // _panel_fx.gsc: awards at match end", b2i(s.FxAwards))
+	w("set panel_fx_stats %d        // _panel_fx.gsc: own stats on TAB", b2i(s.FxStats))
+	w(`set panel_fun "%s"            // _panel_fx.gsc fun mode, read at map load`, s.FunMode)
+	grav, speed := 800, 190
+	if s.LowGravity {
+		grav = 350
+	}
+	if s.FastMove {
+		speed = 250
+	}
+	w("set g_gravity %d", grav)
+	w("set g_speed %d", speed)
 	w(`set scr_allies ""             // per-map teams are set in the map scripts`)
 	w(`set scr_axis ""`)
 	w("")
@@ -366,4 +385,22 @@ func loadSettings(path string) (Settings, bool, error) {
 		return Settings{}, false, err
 	}
 	return s, true, nil
+}
+
+// FunModes are the _panel_fx.gsc fun modes ("" = normal play).
+var FunModes = []GametypeInfo{
+	{"", "Kapalı (normal oyun)", "", true},
+	{"gungame", "Gun Game", "Her öldürmede silahın değişir; 14. silahla öldüren kazanır", true},
+	{"headshots", "Sadece kafa", "Yalnızca kafaya isabet eden mermiler hasar verir", true},
+	{"pistols", "Sadece tabanca", "Herkes yalnızca tabancayla doğar", true},
+	{"snipers", "Sadece keskin nişancı", "Herkes kendi ulusunun dürbünlü tüfeği ve tabancasıyla doğar", true},
+}
+
+func validFunMode(m string) bool {
+	for _, f := range FunModes {
+		if f.ID == m {
+			return true
+		}
+	}
+	return false
 }

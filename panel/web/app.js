@@ -402,7 +402,15 @@ async function pageMatch(main) {
     <div class="section"><h3>Vuruş hissi</h3><p class="hint">Oyunun kendi ses ve görselleriyle çalışır, oyunculara bir şey indirtmez. Açıp kapatmak devam eden maça hemen yansır.</p>
       ${sw("fxHits", "Gelişmiş vuruş işaretleri", "Kafadan vuruşta kırmızı işaret ve ayrı kafa sesi, öldürünce büyük kırmızı işaret", s.fxHits)}
       ${sw("fxAnnounce", "Öldürme yazıları", "Nişangâhın altında küçük HEADSHOT, DOUBLE KILL, seri yazıları; ilk kan ve seriler sol alttaki akışta", s.fxAnnounce)}
-      ${sw("fxAwards", "Maç sonu ödülleri", "Maç bitince MVP, en çok öldüren, en çok kafa vuran, en uzun seri ve en çok ölen", s.fxAwards)}
+      ${sw("fxStats", "TAB'da kişisel istatistikler", "Skor tablosunun üst satırında herkesin kendi öldürme, ölüm, asist, kafa vuruşu, en uzun seri ve (CTF'te) bayrak sayıları", s.fxStats)}
+      ${sw("fxAwards", "Maç sonu ödülleri", "Maç sonu skor tablosunun üst satırında kazanan, MVP, en çok öldüren, kafa vuruşu, en uzun seri ve en çok ölen", s.fxAwards)}
+    </div>
+    <div class="section"><h3>Eğlence modu</h3><p class="hint">Mod bir sonraki haritada başlar; hemen başlasın istersen alttaki "Haritayı hemen yeniden yükle"yi işaretle. Yerçekimi ve hız anında değişir.</p>
+      <div class="choices">${state.meta.funModes.map((f) => `<label class="choice"><input type="radio" name="fun" value="${f.id}" ${f.id === (s.funMode || "") ? "checked" : ""}><b>${esc(f.name)}</b><span>${esc(f.short || "Herkes kendi seçtiği silahla oynar")}</span></label>`).join("")}</div>
+      <div class="mt24">
+      ${sw("lowGravity", "Düşük yerçekimi", "Daha yükseğe ve uzağa zıplanır", s.lowGravity)}
+      ${sw("fastMove", "Hızlı koşu", "Herkes yaklaşık üçte bir daha hızlı koşar", s.fastMove)}
+      </div>
     </div>
     ${saveBar({ reloadOption: true })}</form>`;
   $('#mf [name="ff"]').value = String(s.friendlyFire);
@@ -420,7 +428,8 @@ async function pageMatch(main) {
       x.friendlyFire = +fd.get("ff");
       x.killcam = fd.has("killcam"); x.teamBalance = fd.has("teamBalance");
       x.forceRespawn = fd.has("forceRespawn"); x.allowVote = fd.has("allowVote");
-      x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce"); x.fxAwards = fd.has("fxAwards");
+      x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce"); x.fxAwards = fd.has("fxAwards"); x.fxStats = fd.has("fxStats");
+      x.funMode = fd.get("fun") || ""; x.lowGravity = fd.has("lowGravity"); x.fastMove = fd.has("fastMove");
     }, $("#reloadNow").checked).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }

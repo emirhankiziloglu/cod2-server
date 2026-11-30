@@ -1,13 +1,18 @@
-// Hit feedback, kill callouts and end-of-match awards for the stock game
-// types.
+// Hit feedback, kill callouts, match stats, awards and fun modes for the
+// stock game types.
 //
 // Installed by the web panel together with small hooks in the stock game
-// type scripts. Uses only shaders and sounds every CoD2 client already
-// loads in multiplayer, so players need no download. Each part checks its
-// cvar on every event, so the panel can switch it on or off mid-match:
-//   panel_fx_hits      coloured hitmarkers + headshot sound
-//   panel_fx_announce  small callouts under the crosshair + kill feed lines
-//   panel_fx_awards    awards panel when the match ends
+// type scripts. Uses only shaders, sounds and weapons every CoD2 client
+// already has, so players need no download. Cvars set by the panel:
+//   panel_fx_hits      coloured hitmarkers + headshot sound          (live)
+//   panel_fx_announce  callouts under the crosshair + kill feed      (live)
+//   panel_fx_stats     own match stats on the TAB scoreboard         (live)
+//   panel_fx_awards    awards on the end-of-match scoreboard         (live)
+//   panel_fun          gungame / headshots / pistols / snipers       (map load)
+//
+// The TAB scoreboard and the end-of-match screen show the client cvar
+// cg_objectiveText (the game type's objective line). Script HUD elements
+// are not drawn during intermission, so stats and awards go there.
 
 init()
 {
@@ -29,15 +34,46 @@ init()
 	level.pfx["streak20"] = &"20 KILL STREAK";
 	level.pfx["streak25"] = &"25 KILL STREAK";
 	level.pfx["streak30"] = &"30 KILL STREAK";
-	level.pfx["awards"] = &"MATCH AWARDS";
-	level.pfx["mvp"] = &"MVP";
-	level.pfx["kills"] = &"MOST KILLS";
-	level.pfx["headshots"] = &"MOST HEADSHOTS";
-	level.pfx["streak"] = &"LONGEST STREAK";
-	level.pfx["deaths"] = &"MOST DEATHS";
+	level.pfx["assist"] = &"ASSIST";
+	level.pfx["carrier"] = &"FLAG CARRIER DOWN";
+	level.pfx["taken"] = &"FLAG TAKEN";
+	level.pfx["captured"] = &"FLAG CAPTURED";
+	level.pfx["returned"] = &"FLAG RETURNED";
+	level.pfx["levelup"] = &"LEVEL UP";
+	level.pfx["fun_gungame"] = &"GUN GAME";
+	level.pfx["fun_headshots"] = &"HEADSHOTS ONLY";
+	level.pfx["fun_pistols"] = &"PISTOLS ONLY";
+	level.pfx["fun_snipers"] = &"SNIPERS ONLY";
 	keys = getArrayKeys(level.pfx);
 	for(i = 0; i < keys.size; i++)
 		precacheString(level.pfx[keys[i]]);
+
+	// Fun mode is fixed for the whole map: gun game needs its weapons
+	// precached during this first frame.
+	level.pfx_fun = getCvar("panel_fun");
+	if(level.pfx_fun != "gungame" && level.pfx_fun != "headshots" && level.pfx_fun != "pistols" && level.pfx_fun != "snipers")
+		level.pfx_fun = "";
+	if(level.pfx_fun == "gungame")
+	{
+		g = [];
+		g[g.size] = "mp44_mp";
+		g[g.size] = "ppsh_mp";
+		g[g.size] = "thompson_mp";
+		g[g.size] = "mp40_mp";
+		g[g.size] = "bar_mp";
+		g[g.size] = "bren_mp";
+		g[g.size] = "m1garand_mp";
+		g[g.size] = "g43_mp";
+		g[g.size] = "SVT40_mp";
+		g[g.size] = "kar98k_mp";
+		g[g.size] = "enfield_mp";
+		g[g.size] = "springfield_mp";
+		g[g.size] = "shotgun_mp";
+		g[g.size] = "luger_mp";
+		level.pfx_gg = g;
+		for(i = 0; i < g.size; i++)
+			precacheItem(g[i]);
+	}
 
 	teamLooks();
 	level thread onPlayerConnect();
@@ -206,6 +242,8 @@ setTeamName(side, nation)
 	}
 }
 
+// ---------------------------------------------------------------- players
+
 onPlayerConnect()
 {
 	for(;;)
@@ -214,6 +252,23 @@ onPlayerConnect()
 		player resetCounters();
 		player.panelfx_line1 = player newCallout(44, 1.2);
 		player.panelfx_line2 = player newCallout(60, 0.9);
+		player thread onSpawned();
+	}
+}
+
+// Stock spawnPlayer() sets the objective line, then (after
+// waittillframeend) notifies spawned_player, so our text replaces it.
+onSpawned()
+{
+	self endon("disconnect");
+	for(;;)
+	{
+		self waittill("spawned_player");
+		self.pfx_hitby = [];
+		self.pfx_hittime = [];
+		self updateStatsText();
+		if(level.pfx_fun != "")
+			self thread funSpawn();
 	}
 }
 
@@ -252,7 +307,13 @@ stat(name)
 		self.pers["pfx_kills"] = 0;
 		self.pers["pfx_deaths"] = 0;
 		self.pers["pfx_headshots"] = 0;
+		self.pers["pfx_assists"] = 0;
 		self.pers["pfx_streak"] = 0;
+		self.pers["pfx_captures"] = 0;
+		self.pers["pfx_returns"] = 0;
+		self.pers["pfx_gg"] = 0;
+		self.pers["pfx_ggwins"] = 0;
+		self.pers["pfx_funseen"] = 0;
 	}
 	return self.pers["pfx_" + name];
 }
@@ -263,10 +324,89 @@ addStat(name, n)
 	self.pers["pfx_" + name] = v + n;
 }
 
+setStat(name, v)
+{
+	self stat(name);
+	self.pers["pfx_" + name] = v;
+}
+
 maxStat(name, v)
 {
 	if(v > self stat(name))
 		self.pers["pfx_" + name] = v;
+}
+
+// Own match stats on the TAB scoreboard's objective line.
+updateStatsText()
+{
+	if(!isPlayer(self) || getCvarInt("panel_fx_stats") != 1)
+		return;
+	if(isDefined(game["state"]) && game["state"] == "intermission")
+		return;
+	k = self stat("kills");
+	hs = self stat("headshots");
+	pct = 0;
+	if(k > 0)
+		pct = int(hs * 100 / k);
+	t = goalText() + "   ^7Kills ^3" + k + "   ^7Deaths ^3" + self stat("deaths") + "   ^7Assists ^3" + self stat("assists");
+	t = t + "   ^7Headshots ^3" + hs + " ^7(" + pct + "%)   Best streak ^3" + self stat("streak");
+	if(getCvar("g_gametype") == "ctf")
+		t = t + "   ^7Captures ^3" + self stat("captures") + "   ^7Returns ^3" + self stat("returns");
+	if(level.pfx_fun == "gungame")
+		t = t + "   ^7Gun game level ^3" + (self stat("gg") + 1) + "/" + level.pfx_gg.size;
+	self setClientCvar("cg_objectiveText", t);
+}
+
+goalText()
+{
+	gt = getCvar("g_gametype");
+	lim = getCvarInt("scr_" + gt + "_scorelimit");
+	name = gt;
+	unit = "";
+	switch(gt)
+	{
+	case "ctf":
+		name = "Capture the Flag";
+		unit = " captures";
+		break;
+	case "tdm":
+		name = "Team Deathmatch";
+		unit = " points";
+		break;
+	case "dm":
+		name = "Deathmatch";
+		unit = " points";
+		break;
+	case "sd":
+		name = "Search and Destroy";
+		unit = " rounds";
+		break;
+	case "hq":
+		name = "Headquarters";
+		unit = " points";
+		break;
+	}
+	if(level.pfx_fun != "")
+		name = name + " - " + funName();
+	if(lim > 0)
+		return "^3" + name + "^7, first to " + lim + unit + ".";
+	return "^3" + name + "^7.";
+}
+
+funName()
+{
+	switch(level.pfx_fun)
+	{
+	case "gungame":
+		return "Gun Game";
+	case "headshots":
+		return "Headshots only";
+	case "pistols":
+		return "Pistols only";
+	case "snipers":
+		return "Snipers only";
+	}
+	return "";
 }
 
 // ---------------------------------------------------------------- hits
@@ -282,6 +422,19 @@ isHeadshot(sHitLoc, sMeansOfDeath)
 	return false;
 }
 
+// Called first thing in Callback_PlayerDamage (self = victim): true drops
+// the damage. Only the headshots fun mode blocks anything.
+blockDamage(eAttacker, sMeansOfDeath, sHitLoc)
+{
+	if(level.pfx_fun != "headshots")
+		return false;
+	if(!isPlayer(eAttacker) || eAttacker == self)
+		return false;
+	if(isHeadshot(sHitLoc, sMeansOfDeath))
+		return false;
+	return true;
+}
+
 // Replaces the stock updateDamageFeedback call. self = attacker.
 // Runs after the damage was applied, so a killing blow already left the
 // victim in the "dead" session state.
@@ -289,6 +442,10 @@ damageFeedback(victim, sHitLoc, sMeansOfDeath)
 {
 	if(!isPlayer(self) || !isDefined(self.hud_damagefeedback))
 		return;
+
+	// remember who hurt the victim, for assists
+	if(isPlayer(victim) && victim != self && victim.sessionstate == "playing")
+		victim recordHit(self);
 
 	if(getCvarInt("panel_fx_hits") != 1)
 	{
@@ -333,10 +490,31 @@ damageFeedback(victim, sHitLoc, sMeansOfDeath)
 		self playLocalSound("bullet_impact_headshot");
 }
 
+recordHit(attacker)
+{
+	if(!isDefined(self.pfx_hitby))
+	{
+		self.pfx_hitby = [];
+		self.pfx_hittime = [];
+	}
+	for(i = 0; i < self.pfx_hitby.size; i++)
+	{
+		if(isDefined(self.pfx_hitby[i]) && self.pfx_hitby[i] == attacker)
+		{
+			self.pfx_hittime[i] = getTime();
+			return;
+		}
+	}
+	n = self.pfx_hitby.size;
+	self.pfx_hitby[n] = attacker;
+	self.pfx_hittime[n] = getTime();
+}
+
 // ---------------------------------------------------------------- kills
 
 // Called right after the stock obituary. sMeansOfDeath is already
-// MOD_HEAD_SHOT for head kills at that point.
+// MOD_HEAD_SHOT for head kills at that point, and in CTF a carrier still
+// holds .flag (dropFlag comes later).
 onPlayerKilled(victim, attacker, sMeansOfDeath)
 {
 	if(!isPlayer(victim))
@@ -345,13 +523,25 @@ onPlayerKilled(victim, attacker, sMeansOfDeath)
 	ended = 0;
 	if(isDefined(victim.panelfx_streak))
 		ended = victim.panelfx_streak;
+	carrier = isDefined(victim.flag);
+	hitby = victim.pfx_hitby;
+	hittime = victim.pfx_hittime;
+	victim.pfx_hitby = [];
+	victim.pfx_hittime = [];
 	victim resetCounters();
 	victim addStat("deaths", 1);
 
 	if(!isPlayer(attacker) || attacker == victim)
+	{
+		victim updateStatsText();
 		return;
-	if(getCvar("g_gametype") != "dm" && isDefined(attacker.pers["team"]) && isDefined(victim.pers["team"]) && attacker.pers["team"] == victim.pers["team"])
+	}
+	teamBased = (getCvar("g_gametype") != "dm");
+	if(teamBased && isDefined(attacker.pers["team"]) && isDefined(victim.pers["team"]) && attacker.pers["team"] == victim.pers["team"])
+	{
+		victim updateStatsText();
 		return;
+	}
 
 	if(!isDefined(attacker.panelfx_streak))
 		attacker resetCounters();
@@ -369,7 +559,35 @@ onPlayerKilled(victim, attacker, sMeansOfDeath)
 		attacker addStat("headshots", 1);
 	attacker maxStat("streak", attacker.panelfx_streak);
 
-	if(getCvarInt("panel_fx_announce") != 1)
+	leveled = false;
+	if(level.pfx_fun == "gungame")
+		leveled = attacker ggKill(victim, sMeansOfDeath);
+
+	// assists: anyone else on the killer's side who hurt the victim in
+	// the last 10 seconds
+	announce = (getCvarInt("panel_fx_announce") == 1);
+	if(isDefined(hitby))
+	{
+		for(i = 0; i < hitby.size; i++)
+		{
+			p = hitby[i];
+			if(!isDefined(p) || !isPlayer(p) || p == attacker || p == victim)
+				continue;
+			if(now - hittime[i] > 10000)
+				continue;
+			if(teamBased && isDefined(p.pers["team"]) && isDefined(victim.pers["team"]) && p.pers["team"] == victim.pers["team"])
+				continue;
+			p addStat("assists", 1);
+			p updateStatsText();
+			if(announce)
+				p thread showCallout(level.pfx["assist"], (0.85, 0.85, 0.85), undefined);
+		}
+	}
+
+	attacker updateStatsText();
+	victim updateStatsText();
+
+	if(!announce)
 		return;
 
 	firstblood = false;
@@ -381,6 +599,8 @@ onPlayerKilled(victim, attacker, sMeansOfDeath)
 	}
 	if(ended >= 5)
 		iprintln(attacker.name + "^7 ended " + victim.name + "^7's ^3" + ended + "^7 kill streak");
+	if(carrier)
+		iprintln(attacker.name + "^7 killed the flag carrier " + victim.name);
 
 	streak = attacker.panelfx_streak;
 	streakText = undefined;
@@ -396,56 +616,50 @@ onPlayerKilled(victim, attacker, sMeansOfDeath)
 		iprintln(attacker.name + "^7 got a ^3multi kill");
 
 	// Small two-line callout under the crosshair, most notable first.
-	t1 = undefined;
-	t2 = undefined;
-	c1 = (1, 1, 1);
+	texts = [];
+	colors = [];
 	if(multi == 2)
 	{
-		t1 = level.pfx["double"];
-		c1 = (1, 0.8, 0.3);
+		texts[texts.size] = level.pfx["double"];
+		colors[colors.size] = (1, 0.8, 0.3);
 	}
 	else if(multi == 3)
 	{
-		t1 = level.pfx["triple"];
-		c1 = (1, 0.8, 0.3);
+		texts[texts.size] = level.pfx["triple"];
+		colors[colors.size] = (1, 0.8, 0.3);
 	}
 	else if(multi >= 4)
 	{
-		t1 = level.pfx["multi"];
-		c1 = (1, 0.8, 0.3);
+		texts[texts.size] = level.pfx["multi"];
+		colors[colors.size] = (1, 0.8, 0.3);
+	}
+	if(carrier)
+	{
+		texts[texts.size] = level.pfx["carrier"];
+		colors[colors.size] = (0.45, 0.85, 1);
 	}
 	if(headshot)
 	{
-		if(!isDefined(t1))
-		{
-			t1 = level.pfx["headshot"];
-			c1 = (1, 0.38, 0.32);
-		}
-		else
-			t2 = level.pfx["headshot"];
+		texts[texts.size] = level.pfx["headshot"];
+		colors[colors.size] = (1, 0.38, 0.32);
+	}
+	if(leveled)
+	{
+		texts[texts.size] = level.pfx["levelup"];
+		colors[colors.size] = (0.5, 1, 0.5);
 	}
 	if(isDefined(streakText))
 	{
-		if(!isDefined(t1))
-		{
-			t1 = streakText;
-			c1 = (0.55, 0.8, 1);
-		}
-		else if(!isDefined(t2))
-			t2 = streakText;
+		texts[texts.size] = streakText;
+		colors[colors.size] = (0.55, 0.8, 1);
 	}
 	if(firstblood)
 	{
-		if(!isDefined(t1))
-		{
-			t1 = level.pfx["firstblood"];
-			c1 = (1, 0.38, 0.32);
-		}
-		else if(!isDefined(t2))
-			t2 = level.pfx["firstblood"];
+		texts[texts.size] = level.pfx["firstblood"];
+		colors[colors.size] = (1, 0.38, 0.32);
 	}
-	if(isDefined(t1))
-		attacker thread showCallout(t1, c1, t2);
+	if(texts.size > 0)
+		attacker thread showCallout(texts[0], colors[0], texts[1]);
 }
 
 showCallout(t1, c1, t2)
@@ -480,67 +694,261 @@ showCallout(t1, c1, t2)
 	l2.alpha = 0;
 }
 
+// ---------------------------------------------------------------- CTF
+
+// Hooked into the stock ctf.gsc flag() loop: "take", "capture", "return".
+onFlag(event, player)
+{
+	if(!isPlayer(player))
+		return;
+	t = undefined;
+	c = (1, 1, 1);
+	switch(event)
+	{
+	case "capture":
+		player addStat("captures", 1);
+		t = level.pfx["captured"];
+		c = (1, 0.8, 0.3);
+		break;
+	case "return":
+		player addStat("returns", 1);
+		t = level.pfx["returned"];
+		c = (0.45, 0.85, 1);
+		break;
+	case "take":
+		t = level.pfx["taken"];
+		break;
+	}
+	player updateStatsText();
+	if(isDefined(t) && getCvarInt("panel_fx_announce") == 1)
+		player thread showCallout(t, c, undefined);
+}
+
+// ---------------------------------------------------------------- fun modes
+
+// Runs from each spawn until death (self = player).
+funSpawn()
+{
+	self endon("disconnect");
+	self endon("killed_player");
+	self endon("spawned");
+
+	if(self stat("funseen") == 0)
+	{
+		self setStat("funseen", 1);
+		self thread showCallout(level.pfx["fun_" + level.pfx_fun], (1, 0.8, 0.3), undefined);
+	}
+	if(level.pfx_fun == "headshots")
+		return;
+
+	self takeGrenades();
+	for(;;)
+	{
+		self enforceLoadout();
+		wait 0.25;
+	}
+}
+
+enforceLoadout()
+{
+	look = game["allies"];
+	if(isDefined(self.pers["team"]) && self.pers["team"] == "axis")
+		look = axisLook();
+	switch(level.pfx_fun)
+	{
+	case "gungame":
+		lvl = self stat("gg");
+		if(lvl >= level.pfx_gg.size)
+			lvl = level.pfx_gg.size - 1;
+		self setLoadout(level.pfx_gg[lvl], "none");
+		break;
+	case "pistols":
+		self setLoadout("none", pistolOf(look));
+		break;
+	case "snipers":
+		self setLoadout(sniperOf(look), pistolOf(look));
+		break;
+	}
+}
+
+setLoadout(primary, secondary)
+{
+	changed = false;
+	cur = self getWeaponSlotWeapon("primary");
+	if(cur != primary)
+	{
+		if(cur != "none")
+			self takeWeapon(cur);
+		if(primary != "none")
+		{
+			self setWeaponSlotWeapon("primary", primary);
+			self giveMaxAmmo(primary);
+		}
+		changed = true;
+	}
+	cur = self getWeaponSlotWeapon("primaryb");
+	if(cur != secondary)
+	{
+		if(cur != "none")
+			self takeWeapon(cur);
+		if(secondary != "none")
+		{
+			self setWeaponSlotWeapon("primaryb", secondary);
+			self giveMaxAmmo(secondary);
+		}
+		changed = true;
+	}
+	if(changed)
+	{
+		if(primary != "none")
+			self switchToWeapon(primary);
+		else if(secondary != "none")
+			self switchToWeapon(secondary);
+	}
+}
+
+takeGrenades()
+{
+	n = [];
+	n[n.size] = "american";
+	n[n.size] = "british";
+	n[n.size] = "russian";
+	n[n.size] = "german";
+	for(i = 0; i < n.size; i++)
+	{
+		self takeWeapon("frag_grenade_" + n[i] + "_mp");
+		self takeWeapon("smoke_grenade_" + n[i] + "_mp");
+	}
+}
+
+pistolOf(look)
+{
+	switch(look)
+	{
+	case "american":
+		return "colt_mp";
+	case "british":
+		return "webley_mp";
+	case "russian":
+		return "TT30_mp";
+	}
+	return "luger_mp";
+}
+
+sniperOf(look)
+{
+	switch(look)
+	{
+	case "american":
+		return "springfield_mp";
+	case "british":
+		return "enfield_scope_mp";
+	case "russian":
+		return "mosin_nagant_sniper_mp";
+	}
+	return "kar98k_sniper_mp";
+}
+
+// self = killer. Returns true when the killer moved up a level.
+ggKill(victim, sMeansOfDeath)
+{
+	// a melee kill also sets the victim back one level
+	if(sMeansOfDeath == "MOD_MELEE" && isPlayer(victim))
+	{
+		v = victim stat("gg");
+		if(v > 0)
+			victim setStat("gg", v - 1);
+	}
+	lvl = self stat("gg");
+	if(lvl >= level.pfx_gg.size - 1)
+	{
+		self addStat("ggwins", 1);
+		iprintln(self.name + "^7 won ^3Gun Game^7! Everyone starts again from level 1.");
+		players = getentarray("player", "classname");
+		for(i = 0; i < players.size; i++)
+		{
+			players[i] setStat("gg", 0);
+			players[i] updateStatsText();
+		}
+		return false;
+	}
+	self setStat("gg", lvl + 1);
+	return true;
+}
+
 // ---------------------------------------------------------------- awards
 
-// Hooked at the start of the stock endMap(); the intermission that follows
-// lasts about 10 seconds, so the panel is shown for all of it.
+// Hooked at the start of the stock endMap(). Stock endMap sets the
+// winner line in this same frame; once it has, the line is replaced with
+// winner + awards for everyone. The end-of-match scoreboard shows it.
 onMatchEnd()
 {
 	if(getCvarInt("panel_fx_awards") != 1)
 		return;
+	waittillframeend;
 
 	players = getentarray("player", "classname");
-	rows = [];
-	rows[rows.size] = bestOf(players, "score", "mvp");
-	rows[rows.size] = bestOf(players, "kills", "kills");
-	rows[rows.size] = bestOf(players, "headshots", "headshots");
-	rows[rows.size] = bestOf(players, "streak", "streak");
-	rows[rows.size] = bestOf(players, "deaths", "deaths");
+	t = winnerText(players);
+	t = t + awardRow(players, "score", "MVP");
+	t = t + awardRow(players, "kills", "Most kills");
+	t = t + awardRow(players, "headshots", "Headshots");
+	t = t + awardRow(players, "streak", "Best streak");
+	if(getCvar("g_gametype") == "ctf")
+		t = t + awardRow(players, "captures", "Captures");
+	else if(level.pfx_fun == "gungame")
+		t = t + awardRow(players, "ggwins", "Gun game wins");
+	else
+		t = t + awardRow(players, "assists", "Assists");
+	t = t + awardRow(players, "deaths", "Most deaths");
 
-	shown = [];
-	for(i = 0; i < rows.size; i++)
-		if(isDefined(rows[i]))
-			shown[shown.size] = rows[i];
-	if(shown.size == 0)
-		return;
-
-	// bottom-centre block, clear of the scoreboard
-	base = -40 - shown.size * 16;
-	head = newAwardText(0, base - 22, "center", 1.0);
-	head setText(level.pfx["awards"]);
-	head.color = (1, 0.8, 0.3);
-	for(i = 0; i < shown.size; i++)
-	{
-		y = base + i * 16;
-		t = newAwardText(-14, y, "right", 0.9);
-		t setText(level.pfx[shown[i]["title"]]);
-		t.color = (0.75, 0.75, 0.75);
-		v = newAwardText(0, y, "center", 0.9);
-		v setValue(shown[i]["value"]);
-		v.color = (1, 0.8, 0.3);
-		n = newAwardText(14, y, "left", 0.9);
-		n setPlayerNameString(shown[i]["player"]);
-	}
+	for(i = 0; i < players.size; i++)
+		players[i] setClientCvar("cg_objectiveText", t);
+	logPrint("PFX;awards;" + t + "\n");
 }
 
-newAwardText(x, y, align, scale)
+winnerText(players)
 {
-	h = newHudElem();
-	h.horzAlign = "center";
-	h.vertAlign = "bottom";
-	h.alignX = align;
-	h.alignY = "middle";
-	h.x = x;
-	h.y = y;
-	h.font = "default";
-	h.fontScale = scale;
-	h.sort = 20;
-	h.archived = false;
-	h.alpha = 1;
-	return h;
+	if(getCvar("g_gametype") == "dm")
+	{
+		best = bestOf(players, "score");
+		if(isDefined(best))
+			return best["player"].name + "^7 wins!";
+		return "^3Draw";
+	}
+	a = getTeamScore("allies");
+	x = getTeamScore("axis");
+	an = nationTitle(game["allies"]);
+	xn = nationTitle(axisLook());
+	if(a > x)
+		return "^3" + an + " win ^7" + a + " - " + x;
+	if(x > a)
+		return "^3" + xn + " win ^7" + x + " - " + a;
+	return "^3Draw ^7" + a + " - " + x;
 }
 
-bestOf(players, key, title)
+nationTitle(n)
+{
+	switch(n)
+	{
+	case "american":
+		return "Americans";
+	case "british":
+		return "British";
+	case "russian":
+		return "Russians";
+	}
+	return "Germans";
+}
+
+awardRow(players, key, title)
+{
+	row = bestOf(players, key);
+	if(!isDefined(row))
+		return "";
+	return "  ^7| " + title + ": " + row["player"].name + " ^3" + row["value"];
+}
+
+bestOf(players, key)
 {
 	best = undefined;
 	bestValue = 0;
@@ -568,6 +976,5 @@ bestOf(players, key, title)
 	row = [];
 	row["player"] = best;
 	row["value"] = bestValue;
-	row["title"] = title;
 	return row;
 }
