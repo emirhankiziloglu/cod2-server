@@ -23,6 +23,10 @@ import (
 //go:embed web
 var webFS embed.FS
 
+// The server only answers a map command after the map has loaded (2–5 s on
+// the live host), so map commands wait this long for the reply.
+const mapLoadWait = 12 * time.Second
+
 type App struct {
 	cfgDir   string // /config (shared with the game server)
 	game     *GameClient
@@ -228,7 +232,7 @@ func (a *App) apply(reload bool) error {
 	if slices.Contains(s.Rotation, cur) {
 		target = cur
 	}
-	_, err := a.game.Rcon("map " + target)
+	_, err := a.game.RconWait("map "+target, mapLoadWait)
 	return err
 }
 
@@ -438,7 +442,7 @@ func (a *App) changeMap(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := a.game.Rcon("map " + req.Map); err != nil {
+	if _, err := a.game.RconWait("map "+req.Map, mapLoadWait); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
 	}
@@ -479,7 +483,11 @@ func (a *App) action(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Bilinmeyen işlem")
 		return
 	}
-	_, err := a.game.Rcon(cmd)
+	wait := mapLoadWait // map_restart / map_rotate block until the map is loaded
+	if req.Type == "say" || req.Type == "restart_server" {
+		wait = 1500 * time.Millisecond // quit never answers
+	}
+	_, err := a.game.RconWait(cmd, wait)
 	if err != nil && req.Type != "restart_server" {
 		fail(w, http.StatusBadGateway, err.Error())
 		return

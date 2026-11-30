@@ -81,11 +81,18 @@ func (g *GameClient) exchange(payload string, first, quiet time.Duration) (strin
 var errBadRcon = errors.New("RCON şifresi reddedildi")
 
 func (g *GameClient) Rcon(cmd string) (string, error) {
+	return g.RconWait(cmd, 1500*time.Millisecond)
+}
+
+// RconWait is Rcon with a custom wait for the first reply. Map loads block
+// the server for several seconds before it answers, so map commands need
+// a longer wait than ordinary ones.
+func (g *GameClient) RconWait(cmd string, first time.Duration) (string, error) {
 	pw := g.password()
 	if pw == "" {
 		return "", errors.New("RCON şifresi bulunamadı")
 	}
-	out, err := g.exchange("rcon "+pw+" "+cmd, 1500*time.Millisecond, 250*time.Millisecond)
+	out, err := g.exchange("rcon "+pw+" "+cmd, first, 250*time.Millisecond)
 	if err != nil {
 		return "", err
 	}
