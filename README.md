@@ -47,7 +47,7 @@ docker-compose.local.yml    Docker Desktop testi
 
 **Panel şifresi:** İlk açılışta rastgele üretilir. Okumak için:
 ```bash
-ssh dokploy-server docker exec cod2-server-m6h2rj-panel-1 cat /config/panel/admin_password
+ssh dokploy-server docker run --rm -v cod2-config:/c:ro alpine cat /c/panel/admin_password
 ```
 Şifre paneldeki *Sunucu ayarları → Panel şifresi* bölümünden değiştirilir; değiştirilince bu dosya silinir. İstersen Dokploy env'e `PANEL_PASSWORD` de verebilirsin; bu yalnızca ilk kurulumda kullanılır.
 
