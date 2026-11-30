@@ -1,0 +1,29 @@
+# Home server on this PC (Docker Desktop), next to the Düsseldorf one.
+# The CoD2 client on this PC already holds UDP 28960, so the game listens
+# on 28970 here; the modem forwards UDP 28970 to this PC (192.168.1.200).
+#   docker compose -p cod2home -f docker-compose.yml -f docker-compose.home.yml up -d
+# Panel: http://localhost:8081
+services:
+  cod2:
+    ports: !override
+      - "0.0.0.0:28970:28960/udp"
+    environment:
+      ENABLE_LEGACY_PROXIES: "0"
+  panel:
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      PUBLIC_ADDRESS: ${HOME_ADDRESS:-cod2-ev.emirhankiziloglu.com:28970}
+    labels: !reset []
+    networks: !override
+      - default
+volumes:
+  cod2-gamedata:
+    name: cod2-gamedata-local
+    external: true
+  cod2-config:
+    name: cod2-config-home
+networks:
+  dokploy-network:
+    external: false
+    name: cod2home-unused

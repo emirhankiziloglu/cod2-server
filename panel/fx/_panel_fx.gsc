@@ -49,9 +49,7 @@ init()
 // script patched by the panel sets game["panel_axis"] to the nation the
 // Axis side should look and sound like, and the panel's patched stock
 // scripts ask axisLook() / axisPistol() / axisVoice() for asset names.
-// This function swaps the rest: models, icons and scoreboard. A side named
-// "turkish" uses American gear (as the Turkish Brigade did in Korea) under
-// its own name and colour.
+// This function swaps the rest: models, icons and scoreboard.
 
 axisLook()
 {
@@ -139,10 +137,6 @@ teamLooks()
 		setTeamName("Axis", look);
 		level thread lateAxisLook(look);
 	}
-	if(isDefined(game["panel_axis_name"]) && game["panel_axis_name"] == "turkish")
-		setTeamName("Axis", "turkish");
-	if(isDefined(game["panel_allies_name"]) && game["panel_allies_name"] == "turkish")
-		setTeamName("Allies", "turkish");
 }
 
 // _friendicons initialises after us, so its head icon is replaced at the
@@ -208,11 +202,6 @@ setTeamName(side, nation)
 	case "russian":
 		setCvar("g_TeamName_" + side, &"MPUI_RUSSIAN");
 		setCvar("g_TeamColor_" + side, ".75 .25 .25");
-		break;
-	case "turkish":
-		setCvar("g_TeamName_" + side, "TURKIYE");
-		setCvar("g_TeamColor_" + side, ".9 .1 .15");
-		setCvar("g_ScoresBanner_" + side, "mpflag_spectator");
 		break;
 	}
 }

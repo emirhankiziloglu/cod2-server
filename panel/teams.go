@@ -24,20 +24,16 @@ import (
 // script adds game["panel_axis"] = <look>; _panel_fx.gsc and a few patched
 // stock helpers then swap models, weapons, voices, icons, flags and the
 // scoreboard (see scripts.go and fx/_panel_fx.gsc).
-//
-// "turkish" is a name, not a new asset set: Turks use American gear and
-// voices, shown as TURKIYE in red on the scoreboard.
 
-var AlliedNations = []string{"american", "british", "russian", "turkish"}
-var AxisNations = []string{"german", "american", "british", "russian", "turkish"}
+var AlliedNations = []string{"american", "british", "russian"}
+var AxisNations = []string{"german", "american", "british", "russian"}
+
+// removedNations were offered once and are dropped from saved settings
+// (the map falls back to its stock nation) instead of failing to load.
+var removedNations = map[string]bool{"turkish": true}
 
 // lookOf maps a nation to the stock asset set it uses.
-func lookOf(n string) string {
-	if n == "turkish" {
-		return "american"
-	}
-	return n
-}
+func lookOf(n string) string { return n }
 
 var alliesRe = regexp.MustCompile(`(game\["allies"\]\s*=\s*)"(american|british|russian)"`)
 
@@ -111,7 +107,7 @@ func normalizeTeams(allies, axis map[string]string) (map[string]string, map[stri
 	outA, outX := map[string]string{}, map[string]string{}
 	for id, n := range allies {
 		m, ok := stockMap(id)
-		if !ok || n == "" || n == m.Allies {
+		if !ok || n == "" || n == m.Allies || removedNations[n] {
 			continue
 		}
 		if !inList(AlliedNations, n) {
@@ -120,7 +116,7 @@ func normalizeTeams(allies, axis map[string]string) (map[string]string, map[stri
 		outA[id] = n
 	}
 	for id, n := range axis {
-		if _, ok := stockMap(id); !ok || n == "" || n == "german" {
+		if _, ok := stockMap(id); !ok || n == "" || n == "german" || removedNations[n] {
 			continue
 		}
 		if !inList(AxisNations, n) {
@@ -137,7 +133,7 @@ func normalizeTeams(allies, axis map[string]string) (map[string]string, map[stri
 			x = v
 		}
 		if lookOf(a) == lookOf(x) {
-			return nil, nil, fmt.Errorf("%s: iki taraf aynı üniformayı giyer (%s / %s), farklı uluslar seç", m.Name, a, x)
+			return nil, nil, fmt.Errorf("%s: iki taraf aynı ulus olamaz (%s)", m.Name, a)
 		}
 	}
 	return outA, outX, nil
@@ -158,16 +154,8 @@ func (s *Settings) teamsFor(m MapInfo) (allies, axis string, patched bool) {
 	return allies, axis, okA || okX
 }
 
-// needsTeamLooks reports whether any map uses the Axis skin or a Turkish
-// name, which needs the _panel_fx overlay even with all effects off.
+// needsTeamLooks reports whether any map uses the Axis skin, which needs
+// the _panel_fx overlay even with all effects off.
 func (s *Settings) needsTeamLooks() bool {
-	if len(s.Axis) > 0 {
-		return true
-	}
-	for _, n := range s.Allies {
-		if n == "turkish" {
-			return true
-		}
-	}
-	return false
+	return len(s.Axis) > 0
 }
