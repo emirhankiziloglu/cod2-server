@@ -326,7 +326,8 @@ resetCounters()
 // Stamina: about 4 s of sprint. It only refills once the key has been let
 // go for half a second (about 8 s from empty), so tapping or running over
 // bumps cannot keep it topped up. Only starting a sprint needs solid
-// ground. A small bar under the crosshair shows what is left.
+// ground. A CTF flag carrier cannot sprint (the flag is heavy). A small
+// bar at the bottom centre shows the stamina left.
 sprintLoop()
 {
 	self endon("disconnect");
@@ -364,7 +365,7 @@ sprintLoop()
 
 		canSprint = held && !exhausted && stamina > 0;
 		if(canSprint)
-			canSprint = self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && !self isMantling() && !self isUsingTurret();
+			canSprint = !isDefined(self.flag) && self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && !self isMantling() && !self isUsingTurret();
 		if(canSprint && !sprinting && !self isOnGround())
 			canSprint = false;
 
@@ -378,7 +379,7 @@ sprintLoop()
 				self setSpeed(int(base * 1.35));
 				sprinting = true;
 			}
-			stamina--;
+			stamina = stamina - 1;
 			if(stamina <= 0)
 			{
 				exhausted = true;
@@ -417,24 +418,24 @@ updateSprintBar(stamina, full)
 	{
 		bar = newClientHudElem(self);
 		bar.horzAlign = "center";
-		bar.vertAlign = "middle";
+		bar.vertAlign = "bottom";
 		bar.alignX = "center";
 		bar.alignY = "middle";
 		bar.x = 0;
-		bar.y = 76;
+		bar.y = -24;
 		bar.alpha = 0.75;
 		bar.sort = 5;
 		bar.archived = false;
 		self.pfx_sprintbar = bar;
 		self.pfx_barw = -1;
 	}
-	w = int(60 * stamina / full);
+	w = int(90 * stamina / full);
 	if(w < 1)
 		w = 1;
 	if(w != self.pfx_barw)
 	{
 		self.pfx_barw = w;
-		self.pfx_sprintbar setShader("white", w, 3);
+		self.pfx_sprintbar setShader("white", w, 4);
 	}
 	if(stamina < full / 4)
 		self.pfx_sprintbar.color = (1, 0.35, 0.3);

@@ -420,7 +420,7 @@ async function pageMatch(main) {
       <div class="mt24">
       ${sw("lowGravity", "Düşük yerçekimi", "Daha yükseğe ve uzağa zıplanır", s.lowGravity)}
       ${sw("fastMove", "Hızlı koşu", "Herkes yaklaşık üçte bir daha hızlı koşar", s.fastMove)}
-      ${sw("sprint", "Depar (Shift ile koşma)", "Shift'e basılı tutup ileri koşunca ~4 saniye %35 daha hızlı koşulur, sonra dolması gerekir. Oyuncuların bir kez Shift'i +holdbreath'e bağlaması gerekir (davet sayfasında komutu var). Anında açılıp kapanır.", s.sprint)}
+      ${sw("sprint", "Depar (Shift ile koşma)", "Shift'e basılı tutup ileri koşunca ~4 saniye %35 daha hızlı koşulur, sonra dolması gerekir; bayrak taşıyan depar atamaz. Kalan dayanıklılık ekranın alt ortasındaki çubukta görünür. Oyuncuların bir kez Shift'i +holdbreath'e bağlaması gerekir (davet sayfasında komutu var). Anında açılıp kapanır.", s.sprint)}
       </div>
     </div>
     <div class="section"><h3>Ses</h3><p class="hint">7.1 / surround her oyuncunun kendi bilgisayarında ayarlanır; sunucu değiştiremez. Bu iki ayar ayak seslerini duymayı kolaylaştırır.</p>
