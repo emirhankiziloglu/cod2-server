@@ -12,6 +12,7 @@
 //   panel_quiet_ambient stop the map's ambient loop (footsteps)      (map load)
 //   panel_snd44        ask clients for 44 kHz sound (next game start) (on spawn)
 //   panel_sprint       hold the hold-breath key while running forward  (live)
+//   panel_sprint_pct / panel_sprint_time  sprint speed-up and stamina (live)
 //
 // The TAB scoreboard and the end-of-match screen show the client cvar
 // cg_objectiveText (the game type's objective line). Script HUD elements
@@ -323,22 +324,49 @@ resetCounters()
 // standing raises this player's speed through zk_libcod's per-player
 // setSpeed (0 = back to g_speed). The client predicts with the speed in
 // its player state, so movement stays smooth.
-// Stamina: about 4 s of sprint. It only refills once the key has been let
-// go for half a second (about 8 s from empty), so tapping or running over
-// bumps cannot keep it topped up. Only starting a sprint needs solid
-// ground. A CTF flag carrier cannot sprint (the flag is heavy). A small
-// bar at the bottom centre shows the stamina left.
+// Feel (close to real soldiers and to later CoD games):
+//   - panel_sprint_pct (default 50): a fit soldier with gear sprints about
+//     1.5x the CoD2 run (190 units/s ~ 4.8 m/s -> ~7 m/s)
+//   - the speed builds up over 0.25 s instead of jumping
+//   - firing ends the sprint; the key has to be pressed again
+//   - panel_sprint_time (default 5 s) of stamina; it refills only once the
+//     key has been let go for half a second, about twice as slowly
+//   - only starting a sprint needs solid ground; a CTF flag carrier cannot
+//     sprint (the flag is heavy)
+// A small bar at the bottom centre shows the stamina left.
+sprintTicks()
+{
+	t = getCvarFloat("panel_sprint_time");
+	if(t < 1)
+		t = 5;
+	if(t > 15)
+		t = 15;
+	return int(t * 20);
+}
+
+sprintPct()
+{
+	p = getCvarInt("panel_sprint_pct");
+	if(p <= 0)
+		p = 50;
+	if(p > 150)
+		p = 150;
+	return p;
+}
+
 sprintLoop()
 {
 	self endon("disconnect");
 	self endon("killed_player");
 	self endon("spawned");
 
-	full = 80;              // ticks of 0.05 s
+	full = sprintTicks();   // ticks of 0.05 s
 	stamina = full;
 	sprinting = false;
 	exhausted = false;
+	needRepress = false;    // a shot ended the sprint: let go of the key first
 	released = 100;         // ticks since the key was let go
+	ramp = 0;
 	for(;;)
 	{
 		wait 0.05;
@@ -351,8 +379,16 @@ sprintLoop()
 			}
 			stamina = full;
 			exhausted = false;
+			needRepress = false;
 			self removeSprintBar();
 			continue;
+		}
+		f = sprintTicks();
+		if(f != full)
+		{
+			full = f;
+			if(stamina > full)
+				stamina = full;
 		}
 
 		held = self holdBreathButtonPressed();
@@ -361,9 +397,18 @@ sprintLoop()
 		if(held)
 			released = 0;
 		else
+		{
 			released++;
+			needRepress = false;
+		}
 
-		canSprint = held && !exhausted && stamina > 0;
+		firing = self attackButtonPressed();
+		if(isDefined(self.pfx_fakefire))    // tests only
+			firing = self.pfx_fakefire;
+		if(sprinting && firing)
+			needRepress = true;
+
+		canSprint = held && !exhausted && !needRepress && !firing && stamina > 0;
 		if(canSprint)
 			canSprint = !isDefined(self.flag) && self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && !self isMantling() && !self isUsingTurret();
 		if(canSprint && !sprinting && !self isOnGround())
@@ -373,11 +418,17 @@ sprintLoop()
 		{
 			if(!sprinting)
 			{
+				sprinting = true;
+				ramp = 0;
+			}
+			if(ramp < 5)
+			{
+				ramp++;
 				base = getCvarInt("g_speed");
 				if(base <= 0)
 					base = 190;
-				self setSpeed(int(base * 1.35));
-				sprinting = true;
+				target = int(base * (100 + sprintPct()) / 100);
+				self setSpeed(base + int((target - base) * ramp / 5));
 			}
 			stamina = stamina - 1;
 			if(stamina <= 0)

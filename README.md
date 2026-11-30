@@ -70,7 +70,14 @@ docker-compose.local.yml    Docker Desktop testi
   - Sadece tabanca, sadece keskin nişancı: herkes kendi ulusunun tabancası / dürbünlü tüfeğiyle doğar, yerden alınan silahlar geri alınır.
   - Düşük yerçekimi (`g_gravity 350`) ve hızlı koşu (`g_speed 250`) anında değişir.
   - Panelde Genel bakış → Hızlı işlemler'de mod seçimi var; "Uygula" haritayı hemen yeniden yükler.
-- **Depar (Shift ile koşma)** (`panel_sprint`, anında): CoD2'de depar yok. Açıkken "nefes tut" tuşu (`+holdbreath`) basılıyken ileri, ayakta, yerde ve nişan almadan koşan oyuncunun hızı zk_libcod'un oyuncuya özel `setSpeed` işleviyle %35 artar. Yaklaşık 4 saniye sürer, 8 saniyede dolar; dayanıklılık yalnızca tuş bırakılınca dolar; bitince tuş bırakılıp biraz dinlenmek gerekir. CTF'te bayrak taşıyan depar atamaz. Kalan dayanıklılık ekranın alt ortasındaki çubukta görünür. Oyuncuların bir kez `/bind SHIFT +holdbreath; bind MOUSE3 +melee` yapması gerekir (davet sayfasında var); sunucu oyuncunun tuşlarını değiştiremez.
+- **Depar (Shift ile koşma)** (`panel_sprint`, anında): CoD2'de depar yok. Açıkken "nefes tut" tuşu (`+holdbreath`) basılıyken ileri, ayakta ve nişan almadan koşan oyuncunun hızı zk_libcod'un oyuncuya özel `setSpeed` işleviyle artar. Gerçeğe ve yeni CoD oyunlarına yakın ayar varsayılandır:
+  - hız artışı %50 (`panel_sprint_pct`, panelden %10–100): CoD2'nin normal koşusu ≈ 4,8 m/sn, teçhizatlı bir askerin deparı ≈ 7 m/sn;
+  - hız 0,25 saniyede artarak oturur, birden fırlamaz;
+  - ateş edince depar kesilir, devam etmek için Shift'e yeniden basmak gerekir;
+  - süre 5 saniye (`panel_sprint_time`, panelden 2–10), dolması yaklaşık iki katı sürer ve yalnızca tuş bırakılınca başlar;
+  - CTF'te bayrak taşıyan depar atamaz; kalan dayanıklılık ekranın alt ortasındaki çubukta görünür.
+
+  Oyuncuların bir kez `/bind SHIFT +holdbreath; bind MOUSE3 +melee` yapması gerekir (davet sayfasında var); sunucu oyuncunun tuşlarını değiştiremez.
 - **Ses** (Maç ayarları → Ses):
   - Ortam sesini kapat (`panel_quiet_ambient`, harita yüklenirken): haritanın rüzgâr / uzak savaş döngüsü `ambientStop` ile durur, ayak sesleri belirginleşir. Ayak sesi eşiği (`player_footstepsThreshhold`) zaten en duyulur değerde (0).
   - Ses kalitesi 44 kHz (`panel_snd44`): oyunculara doğduklarında `snd_khz 44` gönderilir (CoD2 varsayılanı 22 kHz). Oyuncunun ayarına kaydedilir, oyunu bir sonraki açışında geçerli olur. Davet sayfasında hemen geçerli olan `/snd_khz 44; snd_restart` komutu da var.

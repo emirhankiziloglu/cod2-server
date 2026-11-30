@@ -420,7 +420,9 @@ async function pageMatch(main) {
       <div class="mt24">
       ${sw("lowGravity", "Düşük yerçekimi", "Daha yükseğe ve uzağa zıplanır", s.lowGravity)}
       ${sw("fastMove", "Hızlı koşu", "Herkes yaklaşık üçte bir daha hızlı koşar", s.fastMove)}
-      ${sw("sprint", "Depar (Shift ile koşma)", "Shift'e basılı tutup ileri koşunca ~4 saniye %35 daha hızlı koşulur, sonra dolması gerekir; bayrak taşıyan depar atamaz. Kalan dayanıklılık ekranın alt ortasındaki çubukta görünür. Oyuncuların bir kez Shift'i +holdbreath'e bağlaması gerekir (davet sayfasında komutu var). Anında açılıp kapanır.", s.sprint)}
+      ${sw("sprint", "Depar (Shift ile koşma)", "Shift'e basılı tutup ileri koşunca birkaç saniye daha hızlı koşulur, sonra dolması gerekir; bayrak taşıyan depar atamaz. Kalan dayanıklılık ekranın alt ortasındaki çubukta görünür. Oyuncuların bir kez Shift'i +holdbreath'e bağlaması gerekir (davet sayfasında komutu var). Anında açılıp kapanır.", s.sprint)}
+      <div class="setrow"><div class="t"><b>Depar hız artışı (%)</b><span>Gerçeğe ve yeni CoD oyunlarına yakın değer 50 (normal koşunun 1,5 katı)</span></div><div class="ctl"><input class="input narrow num" type="number" min="10" max="100" name="sprintPct" value="${s.sprintPct ?? 50}" aria-label="Depar hız artışı yüzde"></div></div>
+      <div class="setrow"><div class="t"><b>Depar süresi (saniye)</b><span>Dolması bunun yaklaşık iki katı sürer. Ateş edince depar kesilir, Shift'e yeniden basmak gerekir.</span></div><div class="ctl"><input class="input narrow num" type="number" min="2" max="10" name="sprintSecs" value="${s.sprintSecs ?? 5}" aria-label="Depar süresi saniye"></div></div>
       </div>
     </div>
     <div class="section"><h3>Ses</h3><p class="hint">7.1 / surround her oyuncunun kendi bilgisayarında ayarlanır; sunucu değiştiremez. Bu iki ayar ayak seslerini duymayı kolaylaştırır.</p>
@@ -445,7 +447,7 @@ async function pageMatch(main) {
       x.forceRespawn = fd.has("forceRespawn"); x.allowVote = fd.has("allowVote");
       x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce"); x.fxAwards = fd.has("fxAwards"); x.fxStats = fd.has("fxStats");
       x.funMode = fd.get("fun") || ""; x.lowGravity = fd.has("lowGravity"); x.fastMove = fd.has("fastMove");
-      x.quietAmbient = fd.has("quietAmbient"); x.hifiSound = fd.has("hifiSound"); x.sprint = fd.has("sprint");
+      x.quietAmbient = fd.has("quietAmbient"); x.hifiSound = fd.has("hifiSound"); x.sprint = fd.has("sprint"); x.sprintPct = +fd.get("sprintPct") || 50; x.sprintSecs = +fd.get("sprintSecs") || 5;
     }, $("#reloadNow").checked).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }

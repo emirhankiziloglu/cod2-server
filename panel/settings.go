@@ -40,6 +40,8 @@ type Settings struct {
 	QuietAmbient bool              `json:"quietAmbient"`    // stop map ambient loops (footsteps)
 	HiFiSound    bool              `json:"hifiSound"`       // push snd_khz 44 to clients
 	Sprint       bool              `json:"sprint"`          // hold-breath key sprints (zk_libcod setSpeed)
+	SprintPct    int               `json:"sprintPct"`       // speed-up in percent (50 = 1.5x)
+	SprintSecs   int               `json:"sprintSecs"`      // stamina in seconds
 	Disabled     []string          `json:"disabledWeapons"` // scr_allow_<id> 0
 	Allies       map[string]string `json:"allies"`          // map id -> allied nation, only maps that differ from stock
 	Axis         map[string]string `json:"axis"`            // map id -> axis nation, only maps that are not German
@@ -118,6 +120,8 @@ func DefaultSettings() Settings {
 		FxAnnounce:   true,
 		FxAwards:     true,
 		FxStats:      true,
+		SprintPct:    50,
+		SprintSecs:   5,
 		Disabled:     []string{},
 		Allies:       map[string]string{},
 		Axis:         map[string]string{},
@@ -205,6 +209,12 @@ func (s *Settings) Normalize() error {
 	s.Rotation = rot
 	if s.FriendlyFire < 0 || s.FriendlyFire > 3 {
 		return errors.New("Geçersiz dost ateşi ayarı")
+	}
+	if s.SprintPct < 10 || s.SprintPct > 100 {
+		return errors.New("Depar hız artışı %10–%100 arasında olmalı")
+	}
+	if s.SprintSecs < 2 || s.SprintSecs > 10 {
+		return errors.New("Depar süresi 2–10 saniye olmalı")
 	}
 	if !validFunMode(s.FunMode) {
 		return errors.New("Geçersiz eğlence modu")
@@ -320,6 +330,8 @@ func (s *Settings) RenderCfg() string {
 	w("set panel_quiet_ambient %d   // _panel_fx.gsc: no ambient loop, read at map load", b2i(s.QuietAmbient))
 	w("set panel_snd44 %d           // _panel_fx.gsc: clients get snd_khz 44", b2i(s.HiFiSound))
 	w("set panel_sprint %d          // _panel_fx.gsc: SHIFT (+holdbreath) sprint", b2i(s.Sprint))
+	w("set panel_sprint_pct %d", s.SprintPct)
+	w("set panel_sprint_time %d", s.SprintSecs)
 	grav, speed := 800, 190
 	if s.LowGravity {
 		grav = 350
