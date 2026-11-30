@@ -5,6 +5,7 @@
 services:
   cod2:
     image: ${COD2_IMAGE:-ghcr.io/emirhankiziloglu/cod2-server:latest}
+    pull_policy: always    # always fetch the newest :latest from GHCR on deploy
     restart: unless-stopped
     init: false            # tini is already PID 1 in the image
     stop_grace_period: 15s
