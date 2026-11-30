@@ -35,6 +35,7 @@ docker-compose.local.yml    Docker Desktop testi
 | Genel bakış | Durum, oyuncular (skor, ping, IP), at / yasakla, harita değiştir, haritayı yeniden başlat, sonraki harita, oyunculara mesaj |
 | Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama; vuruş hissi (gelişmiş vuruş işaretleri, öldürme duyuruları) |
 | Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna", her harita için müttefik takımı (Amerikan / İngiliz / Rus) |
+| Silahlar | 23 stok silah ve bombayı tek tek ya da sınıf sınıf (ör. tüm keskin nişancı tüfekleri) açma / kapatma |
 | Olay günlüğü | Öldürmeler, sohbet, giriş-çıkış, bayrak olayları (canlı) |
 | Yasaklar | IP yasaklarını ekleme ve kaldırma (kalıcı) |
 | Konsol | Doğrudan RCON komutu |
@@ -50,9 +51,13 @@ docker-compose.local.yml    Docker Desktop testi
     - normal vuruş: stok beyaz işaret;
     - kafadan vuruş: kırmızı, biraz daha büyük işaret ve oyunun kendi kafa vuruşu sesi (`bullet_impact_headshot`);
     - öldüren vuruş: büyük kırmızı işaret.
-  - Öldürme duyuruları (`panel_fx_announce`): öldürene ortada HEADSHOT, DOUBLE / TRIPLE / MULTI KILL (4 saniye içinde); herkese ilk kan, 5-10-15… seri ve 5+ serinin bitişi.
+  - Öldürme yazıları (`panel_fx_announce`):
+    - öldürene, nişangâhın hemen altında iki satırlık küçük ve renkli yazı: HEADSHOT, DOUBLE / TRIPLE / MULTI KILL (4 saniye içinde), 5-10-15… KILL STREAK, FIRST BLOOD;
+    - herkese, sol alttaki akışta: ilk kan, seriler ve 5+ serinin bitişi.
+  - Maç sonu ödülleri (`panel_fx_awards`): maç bitince ekranın alt ortasında MVP (en yüksek skor), en çok öldüren, en çok kafa vuran, en uzun seri ve en çok ölen. Sayımlar S&D raundları boyunca birikir, her yeni haritada sıfırlanır.
 
-  Panel, beş stok oyun modu betiğine (`ctf`, `tdm`, `sd`, `hq`, `dm`) üç tek satırlık kanca ekleyip `/config/main/maps/mp/gametypes/` altına yazar. Her iki ayar kapatılırsa bu dosyaları siler, sunucu tamamen stok betiklere döner. Ayarlar cvar olduğu için açıp kapatmak devam eden maça hemen yansır; dosyaların kurulması ya da kaldırılması bir sonraki harita yüklemesinde geçerli olur.
+  Panel, beş stok oyun modu betiğine (`ctf`, `tdm`, `sd`, `hq`, `dm`) dört tek satırlık kanca ekleyip `/config/main/maps/mp/gametypes/` altına yazar. Üç ayar da kapatılırsa bu dosyaları siler, sunucu tamamen stok betiklere döner.
+  Yazılar oyunda tanımlı olmayan metinlerdir; istemci bunları olduğu gibi gösterir. Bir oyuncunun konsolunda `loc_warnings 1` açıksa yazılar `UNLOCALIZED(...)` ile sarılı görünür. Ayarlar cvar olduğu için açıp kapatmak devam eden maça hemen yansır; dosyaların kurulması ya da kaldırılması bir sonraki harita yüklemesinde geçerli olur.
 
 **Panel şifresi:** İlk açılışta rastgele üretilir. Okumak için:
 ```bash
@@ -146,6 +151,15 @@ RCON oyun içinden de kullanılabilir (konsol `~`):
 - Sunucu, key doğrulaması kapalıyken de oyun içi listede (Activision master) görünmeye devam eder.
 
 ## Arkadaşlar nasıl bağlanır?
+
+**En kolayı: davet linki.** Panelin Genel bakış sayfasında **Davet linkini kopyala**'ya bas ve linki arkadaşlarına gönder. Link açılınca:
+- sunucunun durumunu ve kimlerin oyunda olduğunu,
+- tek tıkla bağlanan bir kısayolu (`CoD2-baglan.bat`, şifre içinde),
+- konsola yapıştırılacak tek satırı (`/password "…"; connect …`)
+
+gösterir. Kısayol oyunu kayıt defterinden ya da bilinen klasörlerden bulur; bulamazsa oyunun klasörüne (`CoD2MP_s.exe`'nin yanına) konunca çalışır. Link sunucu şifresine bağlıdır: şifre panelden değiştirilince eski linkler kapanır, yenisini kopyalaman gerekir.
+
+Elle bağlanmak için:
 
 1. Call of Duty 2'yi **1.3** sürümüne güncelle (Steam sürümü zaten 1.3).
 2. **Multiplayer**'ı başlat.

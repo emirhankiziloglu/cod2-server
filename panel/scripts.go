@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -33,24 +34,35 @@ const fxScriptPath = "maps/mp/gametypes/_panel_fx.gsc"
 
 // Each hook must match exactly once in every stock game type. The new text
 // stays on the same line so script error line numbers still match stock.
-var fxHooks = []struct{ old, new string }{
-	{`thread maps\mp\gametypes\_damagefeedback::init();`,
-		`thread maps\mp\gametypes\_damagefeedback::init(); thread maps\mp\gametypes\_panel_fx::init();`},
-	{`eAttacker thread maps\mp\gametypes\_damagefeedback::updateDamageFeedback();`,
+type hook struct {
+	re   *regexp.Regexp
+	repl string
+}
+
+func literalHook(old, add string) hook {
+	return hook{regexp.MustCompile(regexp.QuoteMeta(old)), strings.ReplaceAll(old+add, "$", "$$")}
+}
+
+var fxHooks = []hook{
+	literalHook(`thread maps\mp\gametypes\_damagefeedback::init();`,
+		` thread maps\mp\gametypes\_panel_fx::init();`),
+	{regexp.MustCompile(regexp.QuoteMeta(`eAttacker thread maps\mp\gametypes\_damagefeedback::updateDamageFeedback();`)),
 		`eAttacker thread maps\mp\gametypes\_panel_fx::damageFeedback(self, sHitLoc, sMeansOfDeath);`},
-	{`obituary(self, attacker, sWeapon, sMeansOfDeath);`,
-		`obituary(self, attacker, sWeapon, sMeansOfDeath); level thread maps\mp\gametypes\_panel_fx::onPlayerKilled(self, attacker, sMeansOfDeath);`},
+	literalHook(`obituary(self, attacker, sWeapon, sMeansOfDeath);`,
+		` level thread maps\mp\gametypes\_panel_fx::onPlayerKilled(self, attacker, sMeansOfDeath);`),
+	{regexp.MustCompile(`(?m)^endMap\(\)(\r?\n)\{`),
+		`endMap()${1}{ level thread maps\mp\gametypes\_panel_fx::onMatchEnd();`},
 }
 
 func patchGametype(src []byte) ([]byte, error) {
-	out := string(src)
+	out := src
 	for _, h := range fxHooks {
-		if n := strings.Count(out, h.old); n != 1 {
-			return nil, fmt.Errorf("kanca satırı %d kez bulundu: %s", n, h.old)
+		if n := len(h.re.FindAllIndex(out, -1)); n != 1 {
+			return nil, fmt.Errorf("kanca satırı %d kez bulundu: %s", n, h.re)
 		}
-		out = strings.Replace(out, h.old, h.new, 1)
+		out = h.re.ReplaceAll(out, []byte(h.repl))
 	}
-	return []byte(out), nil
+	return out, nil
 }
 
 func withMarker(what string, body []byte) []byte {
@@ -75,7 +87,7 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 		}
 		want[p] = withMarker("allies="+nation, src)
 	}
-	if s.FxHits || s.FxAnnounce {
+	if s.FxHits || s.FxAnnounce || s.FxAwards {
 		fx := map[string][]byte{fxScriptPath: withMarker("hit feedback", panelFxScript)}
 		var fxErr error
 		for _, g := range fxGametypes {

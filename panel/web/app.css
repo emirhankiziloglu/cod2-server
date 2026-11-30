@@ -191,6 +191,8 @@ td .sub { font-size: 12px; color: var(--muted); }
 .maprow select.team { width: 168px; height: 34px; flex: none; }
 .maprow select.team.changed { border-color: var(--ink); font-weight: 600; }
 .card-hint { margin: 0; padding: 0 22px 14px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sec-head h3 { margin: 0; }
 
 /* sticky action bar */
 .actionbar { position: sticky; bottom: 0; margin-top: 24px; padding: 12px 16px; display: flex; align-items: center; gap: 16px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-2); border: 1px solid var(--card-border); flex-wrap: wrap; }

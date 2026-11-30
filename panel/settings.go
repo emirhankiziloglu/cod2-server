@@ -30,9 +30,11 @@ type Settings struct {
 	TeamBalance  bool              `json:"teamBalance"`
 	ForceRespawn bool              `json:"forceRespawn"`
 	AllowVote    bool              `json:"allowVote"`
-	FxHits       bool              `json:"fxHits"`     // coloured hitmarkers + headshot sound
-	FxAnnounce   bool              `json:"fxAnnounce"` // HEADSHOT / multi kill / streak callouts
-	Allies       map[string]string `json:"allies"`     // map id -> allied nation, only maps that differ from stock
+	FxHits       bool              `json:"fxHits"`          // coloured hitmarkers + headshot sound
+	FxAnnounce   bool              `json:"fxAnnounce"`      // HEADSHOT / multi kill / streak callouts
+	FxAwards     bool              `json:"fxAwards"`        // awards panel at match end
+	Disabled     []string          `json:"disabledWeapons"` // scr_allow_<id> 0
+	Allies       map[string]string `json:"allies"`          // map id -> allied nation, only maps that differ from stock
 	Bans         []string          `json:"bans"`
 }
 
@@ -106,6 +108,8 @@ func DefaultSettings() Settings {
 		AllowVote:    true,
 		FxHits:       true,
 		FxAnnounce:   true,
+		FxAwards:     true,
+		Disabled:     []string{},
 		Allies:       map[string]string{},
 		Bans:         []string{},
 	}
@@ -191,6 +195,10 @@ func (s *Settings) Normalize() error {
 	s.Rotation = rot
 	if s.FriendlyFire < 0 || s.FriendlyFire > 3 {
 		return errors.New("Geçersiz dost ateşi ayarı")
+	}
+	s.Disabled = normalizeDisabled(s.Disabled)
+	if len(s.Disabled) == len(Weapons) {
+		return errors.New("En az bir silah açık kalmalı")
 	}
 	allies, err := normalizeAllies(s.Allies)
 	if err != nil {
@@ -293,8 +301,18 @@ func (s *Settings) RenderCfg() string {
 	w("set sv_voice 1")
 	w("set panel_fx_hits %d         // _panel_fx.gsc: hitmarkers + headshot sound", b2i(s.FxHits))
 	w("set panel_fx_announce %d     // _panel_fx.gsc: kill callouts", b2i(s.FxAnnounce))
+	w("set panel_fx_awards %d       // _panel_fx.gsc: awards at match end", b2i(s.FxAwards))
 	w(`set scr_allies ""             // per-map teams are set in the map scripts`)
 	w(`set scr_axis ""`)
+	w("")
+	w("// ---- weapons (stock _weapons.gsc re-reads these during the match)")
+	off := map[string]bool{}
+	for _, id := range s.Disabled {
+		off[id] = true
+	}
+	for _, wp := range Weapons {
+		w("set scr_allow_%s %d", wp.ID, b2i(!off[wp.ID]))
+	}
 	w("")
 	w("// ---- game type limits")
 	for _, g := range Gametypes {

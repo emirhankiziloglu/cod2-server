@@ -7,6 +7,8 @@ const ICONS = {
   map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
   server: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
   ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   log: '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
   term: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
@@ -100,6 +102,7 @@ const ROUTES = [
   { id: "", title: "Genel bakış", icon: "dash", group: "Sunucu" },
   { id: "mac", title: "Maç ayarları", icon: "flag", group: "Sunucu" },
   { id: "haritalar", title: "Harita rotasyonu", icon: "map", group: "Sunucu" },
+  { id: "silahlar", title: "Silahlar", icon: "target", group: "Sunucu" },
   { id: "kayitlar", title: "Olay günlüğü", icon: "log", group: "İzleme" },
   { id: "yasaklar", title: "Yasaklar", icon: "ban", group: "Yönetim" },
   { id: "konsol", title: "Konsol", icon: "term", group: "Yönetim" },
@@ -197,7 +200,7 @@ function renderShell() {
   const main = $("#main");
   main.addEventListener("scroll", () => {}, { passive: true });
   window.onscroll = () => $("#topbar")?.classList.toggle("scrolled", window.scrollY > 4);
-  const pages = { "": pageDashboard, mac: pageMatch, haritalar: pageMaps, kayitlar: pageLog, yasaklar: pageBans, konsol: pageConsole, sunucu: pageServer };
+  const pages = { "": pageDashboard, mac: pageMatch, haritalar: pageMaps, silahlar: pageWeapons, kayitlar: pageLog, yasaklar: pageBans, konsol: pageConsole, sunucu: pageServer };
   (pages[r.id] || pageDashboard)(main);
   refreshLiveBadge();
 }
@@ -279,7 +282,8 @@ function drawDashboard() {
       : `<div class="empty"><b>Sunucuda kimse yok</b>Arkadaşların konsoldan <span class="mono">/connect ${esc(state.meta.address)}</span> yazarak katılabilir.</div>`}</div>`;
 
   const connect = `<div class="card card-pad connect"><b>Bağlanma adresi</b><code class="mono">/connect ${esc(state.meta.address)}</code>
-    <button class="btn sm" id="copyConn">${ic("copy", "sm")}Kopyala</button><span class="muted">${s.password ? "Önce konsola /password &lt;şifre&gt; yazılmalı" : ""}</span></div>`;
+    <button class="btn sm" id="copyConn">${ic("copy", "sm")}Kopyala</button>
+    <button class="btn sm" id="copyInvite" title="Arkadaşların bu linkten tek tıkla katılır">${ic("link", "sm")}Davet linkini kopyala</button><span class="muted">${s.password ? "Önce konsola /password &lt;şifre&gt; yazılmalı" : ""}</span></div>`;
 
   $("#dNotice").innerHTML = s.online && s.error ? `<div class="notice warn">${ic("alert")}<div>${esc(s.error)}</div></div>` : "";
   $("#dTiles").innerHTML = tiles;
@@ -329,6 +333,12 @@ function wireQuickActions() {
 
 function wirePlayers() {
   $("#copyConn").onclick = () => navigator.clipboard?.writeText(`/connect ${state.meta.address}`).then(() => toast("Kopyalandı"));
+  $("#copyInvite").onclick = (e) => busy(e.currentTarget, async () => {
+    const r = await api("GET", "/api/invite");
+    const url = location.origin + r.path;
+    try { await navigator.clipboard.writeText(url); toast("Davet linki kopyalandı. Arkadaşlarına gönder; şifre değişirse eski link kapanır."); }
+    catch { window.prompt("Davet linki:", url); }
+  });
   $$("[data-kick]").forEach((b) => b.onclick = () => busy(b, async () => {
     await api("POST", `/api/players/${b.dataset.kick}/kick`); toast("Oyuncu atıldı");
   }));
@@ -391,7 +401,8 @@ async function pageMatch(main) {
     </div>
     <div class="section"><h3>Vuruş hissi</h3><p class="hint">Oyunun kendi ses ve görselleriyle çalışır, oyunculara bir şey indirtmez. Açıp kapatmak devam eden maça hemen yansır.</p>
       ${sw("fxHits", "Gelişmiş vuruş işaretleri", "Kafadan vuruşta kırmızı işaret ve ayrı kafa sesi, öldürünce büyük kırmızı işaret", s.fxHits)}
-      ${sw("fxAnnounce", "Öldürme duyuruları", "HEADSHOT, DOUBLE / TRIPLE KILL, 5-10-15 seri ve ilk kan duyuruları", s.fxAnnounce)}
+      ${sw("fxAnnounce", "Öldürme yazıları", "Nişangâhın altında küçük HEADSHOT, DOUBLE KILL, seri yazıları; ilk kan ve seriler sol alttaki akışta", s.fxAnnounce)}
+      ${sw("fxAwards", "Maç sonu ödülleri", "Maç bitince MVP, en çok öldüren, en çok kafa vuran, en uzun seri ve en çok ölen", s.fxAwards)}
     </div>
     ${saveBar({ reloadOption: true })}</form>`;
   $('#mf [name="ff"]').value = String(s.friendlyFire);
@@ -409,7 +420,7 @@ async function pageMatch(main) {
       x.friendlyFire = +fd.get("ff");
       x.killcam = fd.has("killcam"); x.teamBalance = fd.has("teamBalance");
       x.forceRespawn = fd.has("forceRespawn"); x.allowVote = fd.has("allowVote");
-      x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce");
+      x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce"); x.fxAwards = fd.has("fxAwards");
     }, $("#reloadNow").checked).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }
@@ -482,6 +493,42 @@ async function pageMaps(main) {
       s.allies = { ...allies };
       if (teamChangedHere) toast(`${mapName(curMap)} şu an oynanıyor: yeni takımı görmek için “Şimdi oyna” ile yeniden yükle.`);
     }));
+  });
+}
+
+// ------------------------------------------------------------------ weapons
+const NATION_ALL = { american: "Amerikan", british: "İngiliz", russian: "Rus", german: "Alman", all: "Herkes" };
+const WEAPON_CLASSES = ["Keskin nişancı", "Tüfek", "Hafif makineli", "Ağır makineli", "Pompalı", "Bomba"];
+async function pageWeapons(main) {
+  const head = pageHead("Silahlar", "Oyuncuların seçebileceği silahlar ve bombalar");
+  main.innerHTML = head + `<div class="card card-pad"><div class="skel"></div></div>`;
+  let s;
+  try { s = await loadSettings(); } catch (e) { main.innerHTML += `<div class="notice bad">${esc(e.message)}</div>`; return; }
+  const off = new Set(s.disabledWeapons || []);
+  const groups = WEAPON_CLASSES.map((cls) => ({ cls, items: state.meta.weapons.filter((w) => w.class === cls) })).filter((g) => g.items.length);
+  const row = (w) => `<div class="setrow"><div class="t"><b>${esc(w.name)}</b><span>${esc(NATION_ALL[w.nation] || w.nation)}</span></div>
+    <div class="ctl"><label class="switch"><input type="checkbox" data-w="${w.id}" ${off.has(w.id) ? "" : "checked"} aria-label="${esc(w.name)} seçilebilir"><span></span></label></div></div>`;
+  main.innerHTML = head + `<form id="wf" class="card" novalidate>
+    <div class="section"><p class="hint">Kapatılan silah, silah seçim menüsünden hemen kalkar. O silahı zaten seçmiş olan oyuncu, başka bir silah seçene kadar onunla doğmaya devam eder. Müttefik tarafta hangi ulusun silahları çıkacağı, haritanın takımına bağlı (Harita rotasyonu sayfası); Mihver her zaman Alman silahlarını kullanır.</p></div>
+    ${groups.map((g) => `<div class="section"><div class="sec-head"><h3>${esc(g.cls)}</h3><button type="button" class="btn sm" data-grp="${esc(g.cls)}"></button></div>${g.items.map(row).join("")}</div>`).join("")}
+    ${saveBar({ reloadOption: false })}</form>`;
+  const form = $("#wf");
+  trackDirty(form);
+  const boxes = (cls) => state.meta.weapons.filter((w) => w.class === cls).map((w) => $(`[data-w="${w.id}"]`));
+  const label = () => $$("[data-grp]").forEach((b) => { b.textContent = boxes(b.dataset.grp).every((c) => c.checked) ? "Hepsini kapat" : "Hepsini aç"; });
+  label();
+  form.addEventListener("change", label);
+  $$("[data-grp]").forEach((b) => b.onclick = () => {
+    const bs = boxes(b.dataset.grp);
+    const on = !bs.every((c) => c.checked);
+    bs.forEach((c) => { c.checked = on; });
+    form.dispatchEvent(new Event("change"));
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const disabled = $$("[data-w]").filter((c) => !c.checked).map((c) => c.dataset.w);
+    if (disabled.length === state.meta.weapons.length) { toast("En az bir silah açık kalmalı", true); return; }
+    busy($("#saveBtn"), () => saveSettings((x) => { x.disabledWeapons = disabled; }, false).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }
 

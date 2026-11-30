@@ -31,6 +31,7 @@ type App struct {
 	cfgDir     string // /config (shared with the game server)
 	gameDir    string // /data/main (stock iwd files, read-only)
 	scriptWarn string // last script overlay problem, "" when fine
+	inviteKey  []byte // HMAC key for invite links
 	game       *GameClient
 	auth       *Auth
 	mu         sync.Mutex // guards settings + file writes
@@ -88,6 +89,9 @@ func main() {
 	if app.auth, err = NewAuth(cfgDir + "/panel"); err != nil {
 		log.Fatalf("auth: %v", err)
 	}
+	if app.inviteKey, err = loadInviteKey(cfgDir + "/panel"); err != nil {
+		log.Fatalf("invite key: %v", err)
+	}
 	s, existed, err := loadSettings(cfgDir + "/panel/settings.json")
 	if err != nil {
 		log.Fatalf("settings: %v", err)
@@ -120,6 +124,10 @@ func main() {
 	mux.HandleFunc("POST /api/rcon", app.authed(app.rcon))
 	mux.HandleFunc("GET /api/log", app.authed(app.gameLog))
 	mux.HandleFunc("POST /api/password", app.authed(app.changePassword))
+	mux.HandleFunc("GET /api/invite", app.authed(app.getInvite))
+	mux.HandleFunc("GET /api/invite/{token}", app.inviteInfo)
+	mux.HandleFunc("GET /davet/{token}", app.invitePage)
+	mux.HandleFunc("GET /davet/{token}/baglan.bat", app.inviteBat)
 
 	sub, _ := fs.Sub(webFS, "web")
 	static := http.FileServerFS(sub)
@@ -179,9 +187,7 @@ func (a *App) authed(h http.HandlerFunc) http.HandlerFunc {
 			fail(w, http.StatusForbidden, "Geçersiz istek")
 			return
 		}
-		a.stMu.Lock()
-		a.lastViewed = time.Now()
-		a.stMu.Unlock()
+		a.lastViewedNow()
 		h(w, r)
 	}
 }
@@ -270,6 +276,13 @@ func (a *App) applyWhenReady() {
 }
 
 // ---------------------------------------------------------------- polling
+
+// lastViewedNow keeps the status poll fast while someone looks at it.
+func (a *App) lastViewedNow() {
+	a.stMu.Lock()
+	a.lastViewed = time.Now()
+	a.stMu.Unlock()
+}
 
 func (a *App) poll() {
 	for {
@@ -374,7 +387,7 @@ func (a *App) logout(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) meta(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"maps": StockMaps, "gametypes": Gametypes, "nations": AlliedNations,
+		"maps": StockMaps, "gametypes": Gametypes, "nations": AlliedNations, "weapons": Weapons,
 		"address": env("PUBLIC_ADDRESS", "cod2.emirhankiziloglu.com:28960"),
 	})
 }

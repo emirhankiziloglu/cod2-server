@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>CoD2 sunucusuna katıl</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2318181b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M22 12h-4M6 12H2M12 6V2M12 22v-4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/davet.css">
+  <script src="/davet.js" defer></script>
+</head>
+<body>
+  <main class="inv" id="inv">
+    <p class="eyebrow">Call of Duty 2 · davet</p>
+    <h1 id="host">Sunucuya katıl</h1>
+    <p class="status" id="status"><span class="dot"></span>Durum alınıyor…</p>
+
+    <section class="card">
+      <h2><span class="num">1</span>Tek tıkla katıl</h2>
+      <p>Bu kısayol oyunu açar ve şifreyle birlikte doğrudan sunucuya bağlanır. Bir kez indir, her seferinde çift tıkla. Linki telefonda açtıysan, oyunun kurulu olduğu bilgisayarda tekrar aç.</p>
+      <a class="btn primary" id="bat" href="#" download>Kısayolu indir (CoD2-baglan.bat)</a>
+      <ul class="notes">
+        <li>Oyun bulunamazsa dosyayı oyunun klasörüne, <b>CoD2MP_s.exe</b> dosyasının yanına koyup oradan çalıştır.</li>
+        <li>Windows "bilinmeyen dosya" uyarısı verirse <b>Ek bilgi → Yine de çalıştır</b>. Dosya sadece oyunu başlatır; içini Not Defteri ile açıp görebilirsin.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span>Ya da konsoldan</h2>
+      <p>Oyunda <kbd>~</kbd> tuşuyla konsolu aç, bu satırı yapıştır ve Enter'a bas:</p>
+      <div class="copyrow"><code id="cmd">…</code><button class="btn" id="copy" type="button">Kopyala</button></div>
+      <p class="muted" id="pwline" hidden>Sunucu şifresi: <code id="pw"></code></p>
+    </section>
+
+    <section class="card" id="playersCard" hidden>
+      <h2>Şu an oyunda</h2>
+      <ul class="players" id="players"></ul>
+    </section>
+
+    <p class="foot muted">Sunucu: <code id="addr">…</code></p>
+  </main>
+</body>
+</html>
