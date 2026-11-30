@@ -50,6 +50,7 @@ init()
 	keys = getArrayKeys(level.pfx);
 	for(i = 0; i < keys.size; i++)
 		precacheString(level.pfx[keys[i]]);
+	precacheShader("white");    // sprint stamina bar
 
 	// Fun mode is fixed for the whole map: gun game needs its weapons
 	// precached during this first frame.
@@ -132,7 +133,7 @@ axisVoice()
 }
 
 // Runs inside StartGameType after _teams, _weapons, _scoreboard and
-// _hud_teamscore have initialised (so it can override them) and in the
+// _hud_teamscore have initialised (so it canSprint override them) and in the
 // same frame (so it may still precache).
 teamLooks()
 {
@@ -283,6 +284,7 @@ onSpawned()
 		self.pfx_hitby = [];
 		self.pfx_hittime = [];
 		self setSpeed(0);
+		self removeSprintBar();
 		self thread sprintLoop();
 		self updateStatsText();
 		if(level.pfx_fun != "")
@@ -317,12 +319,14 @@ resetCounters()
 // ---------------------------------------------------------------- sprint
 // CoD2 has no sprint. With panel_sprint on, holding the hold-breath key
 // (players bind SHIFT to +holdbreath once; scoped breath holding still
-// works because sprint needs the sights down) while running forward,
-// standing and on the ground raises this player's speed through
-// zk_libcod's per-player setSpeed (0 = back to g_speed). The client
-// predicts with the speed in its player state, so movement stays smooth.
-// Stamina: about 4 s of sprint, about 8 s to refill; when it runs out the
-// key has to be released and some stamina recovered first.
+// works because sprint needs the sights down) while running forward and
+// standing raises this player's speed through zk_libcod's per-player
+// setSpeed (0 = back to g_speed). The client predicts with the speed in
+// its player state, so movement stays smooth.
+// Stamina: about 4 s of sprint. It only refills once the key has been let
+// go for half a second (about 8 s from empty), so tapping or running over
+// bumps cannot keep it topped up. Only starting a sprint needs solid
+// ground. A small bar under the crosshair shows what is left.
 sprintLoop()
 {
 	self endon("disconnect");
@@ -333,6 +337,7 @@ sprintLoop()
 	stamina = full;
 	sprinting = false;
 	exhausted = false;
+	released = 100;         // ticks since the key was let go
 	for(;;)
 	{
 		wait 0.05;
@@ -345,21 +350,25 @@ sprintLoop()
 			}
 			stamina = full;
 			exhausted = false;
+			self removeSprintBar();
 			continue;
 		}
 
 		held = self holdBreathButtonPressed();
-		if(exhausted && (!held || stamina < full / 4))
-		{
-			if(!held && stamina >= full / 4)
-				exhausted = false;
-		}
+		if(isDefined(self.pfx_fakehold))    // tests only: bots cannot press it
+			held = self.pfx_fakehold;
+		if(held)
+			released = 0;
+		else
+			released++;
 
-		want = held && !exhausted && stamina > 0;
-		if(want)
-			want = self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && self isOnGround() && !self isMantling() && !self isUsingTurret();
+		canSprint = held && !exhausted && stamina > 0;
+		if(canSprint)
+			canSprint = self forwardButtonPressed() && !self aimButtonPressed() && self getStance() == "stand" && !self isMantling() && !self isUsingTurret();
+		if(canSprint && !sprinting && !self isOnGround())
+			canSprint = false;
 
-		if(want)
+		if(canSprint)
 		{
 			if(!sprinting)
 			{
@@ -371,18 +380,74 @@ sprintLoop()
 			}
 			stamina--;
 			if(stamina <= 0)
-				exhausted = true;
-		}
-		else
-		{
-			if(sprinting)
 			{
+				exhausted = true;
 				self setSpeed(0);
 				sprinting = false;
 			}
-			if(stamina < full)
-				stamina = stamina + 0.5;
 		}
+		else if(sprinting)
+		{
+			self setSpeed(0);
+			sprinting = false;
+		}
+
+		if(!sprinting && released >= 10 && stamina < full)
+		{
+			stamina = stamina + 0.5;
+			if(stamina > full)
+				stamina = full;
+		}
+		if(exhausted && !held && stamina >= full / 4)
+			exhausted = false;
+
+		self.pfx_stamina = stamina;
+		self updateSprintBar(stamina, full);
+	}
+}
+
+updateSprintBar(stamina, full)
+{
+	if(stamina >= full)
+	{
+		self removeSprintBar();
+		return;
+	}
+	if(!isDefined(self.pfx_sprintbar))
+	{
+		bar = newClientHudElem(self);
+		bar.horzAlign = "center";
+		bar.vertAlign = "middle";
+		bar.alignX = "center";
+		bar.alignY = "middle";
+		bar.x = 0;
+		bar.y = 76;
+		bar.alpha = 0.75;
+		bar.sort = 5;
+		bar.archived = false;
+		self.pfx_sprintbar = bar;
+		self.pfx_barw = -1;
+	}
+	w = int(60 * stamina / full);
+	if(w < 1)
+		w = 1;
+	if(w != self.pfx_barw)
+	{
+		self.pfx_barw = w;
+		self.pfx_sprintbar setShader("white", w, 3);
+	}
+	if(stamina < full / 4)
+		self.pfx_sprintbar.color = (1, 0.35, 0.3);
+	else
+		self.pfx_sprintbar.color = (1, 1, 1);
+}
+
+removeSprintBar()
+{
+	if(isDefined(self.pfx_sprintbar))
+	{
+		self.pfx_sprintbar destroy();
+		self.pfx_sprintbar = undefined;
 	}
 }
 
@@ -619,6 +684,7 @@ onPlayerKilled(victim, attacker, sMeansOfDeath)
 	victim.pfx_hitby = [];
 	victim.pfx_hittime = [];
 	victim resetCounters();
+	victim removeSprintBar();
 	victim addStat("deaths", 1);
 
 	if(!isPlayer(attacker) || attacker == victim)
