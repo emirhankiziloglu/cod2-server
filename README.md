@@ -33,7 +33,7 @@ docker-compose.local.yml    Docker Desktop testi
 | Sayfa | Ne yapılır |
 |---|---|
 | Genel bakış | Durum, oyuncular (skor, ping, IP), at / yasakla, harita değiştir, haritayı yeniden başlat, sonraki harita, oyunculara mesaj |
-| Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama |
+| Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama; vuruş hissi (gelişmiş vuruş işaretleri, öldürme duyuruları) |
 | Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna", her harita için müttefik takımı (Amerikan / İngiliz / Rus) |
 | Olay günlüğü | Öldürmeler, sohbet, giriş-çıkış, bayrak olayları (canlı) |
 | Yasaklar | IP yasaklarını ekleme ve kaldırma (kalıcı) |
@@ -45,6 +45,14 @@ docker-compose.local.yml    Docker Desktop testi
 - Panel bundan `/config/main/server.cfg` dosyasını üretir, ardından RCON ile `exec server.cfg` çalıştırır.
 - Süre, skor, şifre ve sunucu adı değişiklikleri anında geçerli olur. Oyun modu ve oyuncu sınırı sonraki haritada (ya da "haritayı hemen yeniden yükle" seçilirse hemen) değişir.
 - **Harita başına takım:** Her stok harita betiği müttefik ulusunu sabit yazar (Toujane ve Matmata: İngiliz). Stok oyun modlarının tek ayarı `scr_allies` ise tüm haritaları birden değiştirir. Panel bu yüzden seçilen haritanın betiğini sunucunun kendi iwd dosyalarından okur, yalnızca `game["allies"]` satırını değiştirir ve `/config/main/maps/mp/<harita>.gsc` olarak yazar. Sunucu bu kopyayı iwd'dekinin yerine derler. Değişiklik o harita bir sonraki yüklendiğinde geçerli olur; oyunculara bir şey kurdurmaz (betikler yalnızca sunucuda çalışır). Panel, oyun dosyalarını salt okunur bağlar ve depoda hiçbir oyun betiği tutulmaz. Hangi kopyanın çalıştığını `rcon panel_allies` gösterir.
+- **Vuruş hissi** ([panel/fx/_panel_fx.gsc](panel/fx/_panel_fx.gsc), bu depodaki kendi kodumuz). Yalnızca her istemcinin zaten yüklediği stok ses ve görselleri kullanır, indirme gerekmez. İki parçası var:
+  - Gelişmiş vuruş işaretleri (`panel_fx_hits`):
+    - normal vuruş: stok beyaz işaret;
+    - kafadan vuruş: kırmızı, biraz daha büyük işaret ve oyunun kendi kafa vuruşu sesi (`bullet_impact_headshot`);
+    - öldüren vuruş: büyük kırmızı işaret.
+  - Öldürme duyuruları (`panel_fx_announce`): öldürene ortada HEADSHOT, DOUBLE / TRIPLE / MULTI KILL (4 saniye içinde); herkese ilk kan, 5-10-15… seri ve 5+ serinin bitişi.
+
+  Panel, beş stok oyun modu betiğine (`ctf`, `tdm`, `sd`, `hq`, `dm`) üç tek satırlık kanca ekleyip `/config/main/maps/mp/gametypes/` altına yazar. Her iki ayar kapatılırsa bu dosyaları siler, sunucu tamamen stok betiklere döner. Ayarlar cvar olduğu için açıp kapatmak devam eden maça hemen yansır; dosyaların kurulması ya da kaldırılması bir sonraki harita yüklemesinde geçerli olur.
 
 **Panel şifresi:** İlk açılışta rastgele üretilir. Okumak için:
 ```bash

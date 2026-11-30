@@ -389,6 +389,10 @@ async function pageMatch(main) {
       ${sw("forceRespawn", "Zorunlu yeniden doğma", "Ölen oyuncu tuşa basmadan otomatik doğar", s.forceRespawn)}
       ${sw("allowVote", "Oylamaya izin ver", "Oyuncular harita/mod oylaması başlatabilir", s.allowVote)}
     </div>
+    <div class="section"><h3>Vuruş hissi</h3><p class="hint">Oyunun kendi ses ve görselleriyle çalışır, oyunculara bir şey indirtmez. Açıp kapatmak devam eden maça hemen yansır.</p>
+      ${sw("fxHits", "Gelişmiş vuruş işaretleri", "Kafadan vuruşta kırmızı işaret ve ayrı kafa sesi, öldürünce büyük kırmızı işaret", s.fxHits)}
+      ${sw("fxAnnounce", "Öldürme duyuruları", "HEADSHOT, DOUBLE / TRIPLE KILL, 5-10-15 seri ve ilk kan duyuruları", s.fxAnnounce)}
+    </div>
     ${saveBar({ reloadOption: true })}</form>`;
   $('#mf [name="ff"]').value = String(s.friendlyFire);
   const form = $("#mf");
@@ -405,6 +409,7 @@ async function pageMatch(main) {
       x.friendlyFire = +fd.get("ff");
       x.killcam = fd.has("killcam"); x.teamBalance = fd.has("teamBalance");
       x.forceRespawn = fd.has("forceRespawn"); x.allowVote = fd.has("allowVote");
+      x.fxHits = fd.has("fxHits"); x.fxAnnounce = fd.has("fxAnnounce");
     }, $("#reloadNow").checked).then(() => { $("#dirtyMark").hidden = true; }));
   });
 }

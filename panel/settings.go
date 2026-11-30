@@ -30,7 +30,9 @@ type Settings struct {
 	TeamBalance  bool              `json:"teamBalance"`
 	ForceRespawn bool              `json:"forceRespawn"`
 	AllowVote    bool              `json:"allowVote"`
-	Allies       map[string]string `json:"allies"` // map id -> allied nation, only maps that differ from stock
+	FxHits       bool              `json:"fxHits"`     // coloured hitmarkers + headshot sound
+	FxAnnounce   bool              `json:"fxAnnounce"` // HEADSHOT / multi kill / streak callouts
+	Allies       map[string]string `json:"allies"`     // map id -> allied nation, only maps that differ from stock
 	Bans         []string          `json:"bans"`
 }
 
@@ -102,6 +104,8 @@ func DefaultSettings() Settings {
 		TeamBalance:  true,
 		ForceRespawn: false,
 		AllowVote:    true,
+		FxHits:       true,
+		FxAnnounce:   true,
 		Allies:       map[string]string{},
 		Bans:         []string{},
 	}
@@ -287,6 +291,8 @@ func (s *Settings) RenderCfg() string {
 	w("set scr_spectateenemy 0")
 	w("set g_deadChat 1")
 	w("set sv_voice 1")
+	w("set panel_fx_hits %d         // _panel_fx.gsc: hitmarkers + headshot sound", b2i(s.FxHits))
+	w("set panel_fx_announce %d     // _panel_fx.gsc: kill callouts", b2i(s.FxAnnounce))
 	w(`set scr_allies ""             // per-map teams are set in the map scripts`)
 	w(`set scr_axis ""`)
 	w("")

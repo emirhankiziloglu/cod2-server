@@ -5,6 +5,7 @@ WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
 COPY web ./web
+COPY fx ./fx
 RUN go vet ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cod2panel .
 
 FROM gcr.io/distroless/static-debian12:nonroot
