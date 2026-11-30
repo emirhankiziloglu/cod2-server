@@ -34,7 +34,7 @@ docker-compose.local.yml    Docker Desktop testi
 |---|---|
 | Genel bakış | Durum, oyuncular (skor, ping, IP), at / yasakla, harita değiştir, haritayı yeniden başlat, sonraki harita, oyunculara mesaj |
 | Maç ayarları | Oyun modu (CTF, TDM, S&D, HQ, DM); her mod için süre / skor / raund sınırı; dost ateşi, ölüm kamerası, takım dengesi, oylama; vuruş hissi (gelişmiş vuruş işaretleri, öldürme duyuruları) |
-| Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna", her harita için müttefik takımı (Amerikan / İngiliz / Rus) |
+| Harita rotasyonu | 15 orijinal haritadan seçim ve sıralama, "şimdi oyna", her harita için iki tarafın ulusu (Müttefik: Amerikan / İngiliz / Rus / Türk; Mihver: Alman / Amerikan / İngiliz / Rus / Türk) |
 | Silahlar | 23 stok silah ve bombayı tek tek ya da sınıf sınıf (ör. tüm keskin nişancı tüfekleri) açma / kapatma |
 | Olay günlüğü | Öldürmeler, sohbet, giriş-çıkış, bayrak olayları (canlı) |
 | Yasaklar | IP yasaklarını ekleme ve kaldırma (kalıcı) |
@@ -45,7 +45,12 @@ docker-compose.local.yml    Docker Desktop testi
 - Ayarlar `/config/panel/settings.json` dosyasında durur.
 - Panel bundan `/config/main/server.cfg` dosyasını üretir, ardından RCON ile `exec server.cfg` çalıştırır.
 - Süre, skor, şifre ve sunucu adı değişiklikleri anında geçerli olur. Oyun modu ve oyuncu sınırı sonraki haritada (ya da "haritayı hemen yeniden yükle" seçilirse hemen) değişir.
-- **Harita başına takım:** Her stok harita betiği müttefik ulusunu sabit yazar (Toujane ve Matmata: İngiliz). Stok oyun modlarının tek ayarı `scr_allies` ise tüm haritaları birden değiştirir. Panel bu yüzden seçilen haritanın betiğini sunucunun kendi iwd dosyalarından okur, yalnızca `game["allies"]` satırını değiştirir ve `/config/main/maps/mp/<harita>.gsc` olarak yazar. Sunucu bu kopyayı iwd'dekinin yerine derler. Değişiklik o harita bir sonraki yüklendiğinde geçerli olur; oyunculara bir şey kurdurmaz (betikler yalnızca sunucuda çalışır). Panel, oyun dosyalarını salt okunur bağlar ve depoda hiçbir oyun betiği tutulmaz. Hangi kopyanın çalıştığını `rcon panel_allies` gösterir.
+- **Harita başına takımlar:** Her harita için iki tarafın ulusu ayrı seçilir.
+  - *Müttefik:* Stok harita betiği ulusu sabit yazar (Toujane ve Matmata: İngiliz). Panel o haritanın betiğini sunucunun kendi iwd dosyalarından okur, `game["allies"]` satırını değiştirir ve `/config/main/maps/mp/<harita>.gsc` olarak yazar.
+  - *Mihver:* Stok betikler yalnızca Alman Mihver'i destekler. Takım seçim menüsünün adı iki ulustan oluşur ve oyuncuların bilgisayarında sadece "…german" menüleri vardır. Bu yüzden oyun mantığı için Mihver Alman kalır; panel harita betiğine `game["panel_axis"]` ekler. `_panel_fx.gsc` ile birkaç stok betiğe (`_weapons`, `_menus`, `_quickmessages` ve oyun modları) eklenen tek satırlık kancalar şunları seçilen ulusa çevirir: askerler, silah menüsü, tabanca, bombalar, telsiz sesleri, kafa ve skor ikonları, CTF bayrakları, HQ telsiz ikonu ve skor tablosu. Takım seçim ekranında Mihver hâlâ "Alman" yazar; bu ekran oyuncunun bilgisayarındaki menüden gelir.
+  - *Türk:* Ayrı asker modeli yok. Türkler Amerikan teçhizatı ve seslerini kullanır (Kore'deki Türk Tugayı gibi) ve skor tablosunda kırmızı `TURKIYE` olarak görünür.
+  - İki taraf aynı üniformayı giyemez (ör. Amerikan ve Türk); panel bunu kaydetmez.
+  - Değişiklik o harita bir sonraki yüklendiğinde geçerli olur; oyunculara bir şey kurdurmaz. Hangi kopyanın çalıştığını `rcon panel_allies` / `rcon panel_axis` gösterir. Depoda hiçbir oyun betiği tutulmaz.
 - **Vuruş hissi** ([panel/fx/_panel_fx.gsc](panel/fx/_panel_fx.gsc), bu depodaki kendi kodumuz). Yalnızca her istemcinin zaten yüklediği stok ses ve görselleri kullanır, indirme gerekmez. İki parçası var:
   - Gelişmiş vuruş işaretleri (`panel_fx_hits`):
     - normal vuruş: stok beyaz işaret;

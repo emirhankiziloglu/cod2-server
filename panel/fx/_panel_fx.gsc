@@ -39,7 +39,182 @@ init()
 	for(i = 0; i < keys.size; i++)
 		precacheString(level.pfx[keys[i]]);
 
+	teamLooks();
 	level thread onPlayerConnect();
+}
+
+// ---------------------------------------------------------------- team looks
+// The stock scripts assume a German Axis in many places (the team menu
+// name, asserts), so game["axis"] stays "german" for all game logic. A map
+// script patched by the panel sets game["panel_axis"] to the nation the
+// Axis side should look and sound like, and the panel's patched stock
+// scripts ask axisLook() / axisPistol() / axisVoice() for asset names.
+// This function swaps the rest: models, icons and scoreboard. A side named
+// "turkish" uses American gear (as the Turkish Brigade did in Korea) under
+// its own name and colour.
+
+axisLook()
+{
+	if(isDefined(game["panel_axis"]))
+		return game["panel_axis"];
+	return "german";
+}
+
+axisPistol()
+{
+	switch(axisLook())
+	{
+	case "american":
+		return "colt_mp";
+	case "british":
+		return "webley_mp";
+	case "russian":
+		return "TT30_mp";
+	}
+	return "luger_mp";
+}
+
+axisVoice()
+{
+	switch(axisLook())
+	{
+	case "american":
+		return "US";
+	case "british":
+		return "UK";
+	case "russian":
+		return "RU";
+	}
+	return "GE";
+}
+
+// Runs inside StartGameType after _teams, _weapons, _scoreboard and
+// _hud_teamscore have initialised (so it can override them) and in the
+// same frame (so it may still precache).
+teamLooks()
+{
+	look = axisLook();
+	if(look != "german")
+	{
+		env = "";
+		if(isDefined(game["german_soldiertype"]))
+			env = game["german_soldiertype"];
+		switch(look)
+		{
+		case "american":
+			mptype\american_normandy::precache();
+			game["axis_model"] = mptype\american_normandy::main;
+			break;
+		case "british":
+			if(env == "africa")
+			{
+				mptype\british_africa::precache();
+				game["axis_model"] = mptype\british_africa::main;
+			}
+			else
+			{
+				mptype\british_normandy::precache();
+				game["axis_model"] = mptype\british_normandy::main;
+			}
+			break;
+		case "russian":
+			if(env == "winterdark")
+			{
+				mptype\russian_padded::precache();
+				game["axis_model"] = mptype\russian_padded::main;
+			}
+			else
+			{
+				mptype\russian_coat::precache();
+				game["axis_model"] = mptype\russian_coat::main;
+			}
+			break;
+		}
+		precacheWeaponsOf(look);
+		game["hudicon_axis"] = "hudicon_" + look;
+		precacheShader(game["hudicon_axis"]);
+		precacheHeadIcon("headicon_" + look);
+		precacheShader("mpflag_" + look);
+		setCvar("g_ScoresBanner_Axis", "mpflag_" + look);
+		setTeamName("Axis", look);
+		level thread lateAxisLook(look);
+	}
+	if(isDefined(game["panel_axis_name"]) && game["panel_axis_name"] == "turkish")
+		setTeamName("Axis", "turkish");
+	if(isDefined(game["panel_allies_name"]) && game["panel_allies_name"] == "turkish")
+		setTeamName("Allies", "turkish");
+}
+
+// _friendicons initialises after us, so its head icon is replaced at the
+// end of this frame, before anyone spawns.
+lateAxisLook(look)
+{
+	waittillframeend;
+	game["headicon_axis"] = "headicon_" + look;
+}
+
+// _weapons only precaches the allied nation's arsenal.
+precacheWeaponsOf(look)
+{
+	w = [];
+	switch(look)
+	{
+	case "american":
+		w[w.size] = "colt_mp";
+		w[w.size] = "m1carbine_mp";
+		w[w.size] = "m1garand_mp";
+		w[w.size] = "thompson_mp";
+		w[w.size] = "bar_mp";
+		w[w.size] = "springfield_mp";
+		w[w.size] = "greasegun_mp";
+		break;
+	case "british":
+		w[w.size] = "webley_mp";
+		w[w.size] = "enfield_mp";
+		w[w.size] = "sten_mp";
+		w[w.size] = "bren_mp";
+		w[w.size] = "enfield_scope_mp";
+		w[w.size] = "m1garand_mp";
+		w[w.size] = "thompson_mp";
+		break;
+	case "russian":
+		w[w.size] = "TT30_mp";
+		w[w.size] = "mosin_nagant_mp";
+		w[w.size] = "SVT40_mp";
+		w[w.size] = "PPS42_mp";
+		w[w.size] = "ppsh_mp";
+		w[w.size] = "mosin_nagant_sniper_mp";
+		break;
+	}
+	w[w.size] = "frag_grenade_" + look + "_mp";
+	w[w.size] = "smoke_grenade_" + look + "_mp";
+	w[w.size] = "shotgun_mp";
+	for(i = 0; i < w.size; i++)
+		precacheItem(w[i]);
+}
+
+setTeamName(side, nation)
+{
+	switch(nation)
+	{
+	case "american":
+		setCvar("g_TeamName_" + side, &"MPUI_AMERICAN");
+		setCvar("g_TeamColor_" + side, ".25 .75 .25");
+		break;
+	case "british":
+		setCvar("g_TeamName_" + side, &"MPUI_BRITISH");
+		setCvar("g_TeamColor_" + side, ".25 .25 .75");
+		break;
+	case "russian":
+		setCvar("g_TeamName_" + side, &"MPUI_RUSSIAN");
+		setCvar("g_TeamColor_" + side, ".75 .25 .25");
+		break;
+	case "turkish":
+		setCvar("g_TeamName_" + side, "TURKIYE");
+		setCvar("g_TeamColor_" + side, ".9 .1 .15");
+		setCvar("g_ScoresBanner_" + side, "mpflag_spectator");
+		break;
+	}
 }
 
 onPlayerConnect()

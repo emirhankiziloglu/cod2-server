@@ -70,24 +70,81 @@ func withMarker(what string, body []byte) []byte {
 	return append([]byte(h), body...)
 }
 
+// Axis look hooks: every `+ game["axis"]` that builds an asset name (CTF
+// flags, HQ radio icon, grenades, weapon menu) asks _panel_fx instead,
+// which returns "german" unless the map chose another Axis nation.
+const axisLookCall = `maps\mp\gametypes\_panel_fx::axisLook()`
+
+func patchAxisConcat(src []byte, want int) ([]byte, error) {
+	old := []byte(`+ game["axis"]`)
+	if n := bytes.Count(src, old); want >= 0 && n != want {
+		return nil, fmt.Errorf("mihver satırı %d kez bulundu (beklenen %d)", n, want)
+	}
+	return bytes.ReplaceAll(src, old, []byte(`+ `+axisLookCall)), nil
+}
+
+func replaceOnce(src []byte, old, new string) ([]byte, error) {
+	if n := bytes.Count(src, []byte(old)); n != 1 {
+		return nil, fmt.Errorf("satır %d kez bulundu: %s", n, old)
+	}
+	return bytes.Replace(src, []byte(old), []byte(new), 1), nil
+}
+
+var geVoiceRe = regexp.MustCompile(`"GE_(mp_[A-Za-z0-9_]+)"`)
+
+// Stock helper scripts patched for the Axis look, keyed by path.
+var helperPatches = []struct {
+	path  string
+	patch func([]byte) ([]byte, error)
+}{
+	{"maps/mp/gametypes/_menus.gsc", func(b []byte) ([]byte, error) {
+		// Only the weapon menu: the team menu name must stay "team_<allies>german".
+		return replaceOnce(b, `game["menu_weapon_axis"] = "weapon_" + game["axis"];`,
+			`game["menu_weapon_axis"] = "weapon_" + `+axisLookCall+`;`)
+	}},
+	{"maps/mp/gametypes/_weapons.gsc", func(b []byte) ([]byte, error) {
+		var err error
+		if b, err = replaceOnce(b, `pistoltype = "luger_mp";`, `pistoltype = maps\mp\gametypes\_panel_fx::axisPistol();`); err != nil {
+			return nil, err
+		}
+		if b, err = replaceOnce(b, `grenadetype = "frag_grenade_german_mp";`, `grenadetype = "frag_grenade_" + `+axisLookCall+` + "_mp";`); err != nil {
+			return nil, err
+		}
+		if b, err = replaceOnce(b, `smokegrenadetype = "smoke_grenade_german_mp";`, `smokegrenadetype = "smoke_grenade_" + `+axisLookCall+` + "_mp";`); err != nil {
+			return nil, err
+		}
+		return patchAxisConcat(b, 2)
+	}},
+	{"maps/mp/gametypes/_quickmessages.gsc", func(b []byte) ([]byte, error) {
+		if n := len(geVoiceRe.FindAllIndex(b, -1)); n < 20 {
+			return nil, fmt.Errorf("Alman ses satırı %d kez bulundu", n)
+		}
+		return geVoiceRe.ReplaceAll(b, []byte(`maps\mp\gametypes\_panel_fx::axisVoice() + "_${1}"`)), nil
+	}},
+}
+
 // desiredScripts returns the overlay files the settings call for, keyed by
 // path relative to fs_homepath/main.
 func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 	want := map[string][]byte{}
 	var errs []error
-	for id, nation := range s.Allies {
-		p := "maps/mp/" + id + ".gsc"
-		src, err := readStockScript(gameDir, p)
-		if err == nil {
-			src, err = patchAllies(src, nation)
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s takımı: %w", id, err))
+	for _, m := range StockMaps {
+		allies, axis, patched := s.teamsFor(m)
+		if !patched {
 			continue
 		}
-		want[p] = withMarker("allies="+nation, src)
+		p := "maps/mp/" + m.ID + ".gsc"
+		src, err := readStockScript(gameDir, p)
+		if err == nil {
+			src, err = patchMapTeams(src, allies, axis)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s takımları: %w", m.ID, err))
+			continue
+		}
+		want[p] = withMarker("allies="+allies+" axis="+axis, src)
 	}
-	if s.FxHits || s.FxAnnounce || s.FxAwards {
+	if s.FxHits || s.FxAnnounce || s.FxAwards || s.needsTeamLooks() {
 		fx := map[string][]byte{fxScriptPath: withMarker("hit feedback", panelFxScript)}
 		var fxErr error
 		for _, g := range fxGametypes {
@@ -96,14 +153,31 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 			if err == nil {
 				src, err = patchGametype(src)
 			}
+			if err == nil {
+				src, err = patchAxisConcat(src, -1)
+			}
 			if err != nil {
 				fxErr = fmt.Errorf("vuruş efektleri (%s): %w", g, err)
 				break
 			}
 			fx[p] = withMarker("hit feedback hooks", src)
 		}
-		// All or nothing: a hooked game type without its target script
-		// would stop the map from loading.
+		for _, h := range helperPatches {
+			if fxErr != nil {
+				break
+			}
+			src, err := readStockScript(gameDir, h.path)
+			if err == nil {
+				src, err = h.patch(src)
+			}
+			if err != nil {
+				fxErr = fmt.Errorf("takım görünümü (%s): %w", h.path, err)
+				break
+			}
+			fx[h.path] = withMarker("team look hooks", src)
+		}
+		// All or nothing: a hooked script without its target would stop
+		// the map from loading.
 		if fxErr != nil {
 			errs = append(errs, fxErr)
 		} else {
@@ -116,13 +190,16 @@ func desiredScripts(gameDir string, s *Settings) (map[string][]byte, []error) {
 }
 
 // managedPaths lists every file the panel may write, in install order:
-// _panel_fx.gsc before the game types that call it.
+// _panel_fx.gsc before the scripts that call it.
 func managedPaths() []string {
 	var ps []string
 	for _, m := range StockMaps {
 		ps = append(ps, "maps/mp/"+m.ID+".gsc")
 	}
 	ps = append(ps, fxScriptPath)
+	for _, h := range helperPatches {
+		ps = append(ps, h.path)
+	}
 	for _, g := range fxGametypes {
 		ps = append(ps, "maps/mp/gametypes/"+g+".gsc")
 	}
@@ -143,6 +220,9 @@ func syncScripts(gameDir, homeMain string, s *Settings) error {
 			delete(want, fxScriptPath)
 			for _, g := range fxGametypes {
 				delete(want, "maps/mp/gametypes/"+g+".gsc")
+			}
+			for _, h := range helperPatches {
+				delete(want, h.path)
 			}
 		}
 	}

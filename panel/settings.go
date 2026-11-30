@@ -35,6 +35,7 @@ type Settings struct {
 	FxAwards     bool              `json:"fxAwards"`        // awards panel at match end
 	Disabled     []string          `json:"disabledWeapons"` // scr_allow_<id> 0
 	Allies       map[string]string `json:"allies"`          // map id -> allied nation, only maps that differ from stock
+	Axis         map[string]string `json:"axis"`            // map id -> axis nation, only maps that are not German
 	Bans         []string          `json:"bans"`
 }
 
@@ -111,6 +112,7 @@ func DefaultSettings() Settings {
 		FxAwards:     true,
 		Disabled:     []string{},
 		Allies:       map[string]string{},
+		Axis:         map[string]string{},
 		Bans:         []string{},
 	}
 }
@@ -200,11 +202,11 @@ func (s *Settings) Normalize() error {
 	if len(s.Disabled) == len(Weapons) {
 		return errors.New("En az bir silah açık kalmalı")
 	}
-	allies, err := normalizeAllies(s.Allies)
+	allies, axis, err := normalizeTeams(s.Allies, s.Axis)
 	if err != nil {
 		return err
 	}
-	s.Allies = allies
+	s.Allies, s.Axis = allies, axis
 	var bans []string
 	seenIP := map[string]bool{}
 	for _, b := range s.Bans {

@@ -188,7 +188,10 @@ td .sub { font-size: 12px; color: var(--muted); }
 .maprow .t b { font-weight: 600; }
 .maprow .t span { display: block; font-size: 12px; color: var(--muted); }
 .maprow input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
-.maprow select.team { width: 168px; height: 34px; flex: none; }
+.maprow .teams { display: flex; align-items: center; gap: 6px; flex: none; border-radius: 12px; }
+.maprow .teams .vs { font-size: 12px; color: var(--muted); }
+.maprow .teams.clash { outline: 2px solid var(--bad-fg); outline-offset: 2px; }
+.maprow select.team { width: 172px; height: 34px; flex: none; }
 .maprow select.team.changed { border-color: var(--ink); font-weight: 600; }
 .card-hint { margin: 0; padding: 0 22px 14px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -265,7 +268,8 @@ dialog::backdrop { background: rgb(9 9 11 / .4); backdrop-filter: blur(2px); }
   td, th { padding: 10px 12px; }
   .log .badge { width: auto; }
   .maprow { flex-wrap: wrap; padding: 10px 16px; }
-  .maprow select.team { order: 10; flex: 1 0 100%; margin-left: 70px; width: auto; max-width: calc(100% - 70px); }
+  .maprow .teams { order: 10; flex: 1 0 100%; margin-left: 70px; max-width: calc(100% - 70px); }
+  .maprow select.team { flex: 1; width: auto; min-width: 0; }
   .card-hint { padding: 0 16px 14px; }
 }
 .scrim { position: fixed; inset: 0; background: rgb(9 9 11 / .4); z-index: 25; }
