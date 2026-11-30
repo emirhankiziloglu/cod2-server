@@ -232,18 +232,24 @@ func (a *App) apply(reload bool) error {
 	return err
 }
 
+// applyWhenReady pushes freshly created settings once the game server is up.
+// The server may still be loading a map (UDP replies stall for a few
+// seconds), so keep retrying for up to ~5 minutes.
 func (a *App) applyWhenReady() {
 	for i := 0; i < 60; i++ {
-		if _, err := a.game.Rcon("serverinfo"); err == nil {
-			if err := a.apply(true); err != nil {
-				log.Printf("initial apply failed: %v", err)
-			} else {
-				log.Printf("initial settings applied to the running server")
-			}
-			return
-		}
 		time.Sleep(5 * time.Second)
+		if _, err := a.game.Rcon("serverinfo"); err != nil {
+			continue
+		}
+		time.Sleep(3 * time.Second) // let a map load that just started finish
+		if err := a.apply(true); err != nil {
+			log.Printf("initial apply attempt %d failed: %v (retrying)", i+1, err)
+			continue
+		}
+		log.Printf("initial settings applied to the running server")
+		return
 	}
+	log.Printf("initial apply gave up; settings take effect on the next server restart")
 }
 
 // ---------------------------------------------------------------- polling
