@@ -20,6 +20,23 @@
     setTimeout(() => { $("#copySnd").textContent = "Kopyala"; }, 1800);
   };
 
+  // Performance line; r_displayRefresh only when the player picked their
+  // monitor's rate (a wrong value can leave the screen black).
+  const perf = () => {
+    const hz = $("#hz").value;
+    const parts = ["/com_maxfps 250", "r_swapInterval 0"];
+    if (hz) parts.push(`r_displayRefresh ${hz}`);
+    parts.push("rate 25000", "cl_maxpackets 100", "snaps 30", "r_texFilterAnisoMax 8", "r_aaSamples 2", "vid_restart");
+    $("#perfcmd").textContent = parts.join("; ");
+  };
+  try { const saved = localStorage.getItem("cod2hz"); if (saved !== null) $("#hz").value = saved; } catch {}
+  $("#hz").onchange = () => { try { localStorage.setItem("cod2hz", $("#hz").value); } catch {} perf(); };
+  perf();
+  $("#copyPerf").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#perfcmd").textContent); $("#copyPerf").textContent = "Kopyalandı"; } catch {}
+    setTimeout(() => { $("#copyPerf").textContent = "Kopyala"; }, 1800);
+  };
+
   async function load() {
     let d;
     try {

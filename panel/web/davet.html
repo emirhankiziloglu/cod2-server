@@ -47,6 +47,26 @@
       <p class="muted">Kulaklık kullanıyorsan Windows'ta Ses ayarları → kulaklığın → Uzamsal ses → "Windows Sonic for Headphones" açmak da yönü ayırt etmeyi kolaylaştırır. Oyunun kendisi 7.1 çıkış vermez.</p>
     </section>
 
+    <section class="card">
+      <h2>Akıcılık ve görüntü ayarları</h2>
+      <p>Oyunu daha akıcı ve tepkili yapan ayarlar: yüksek FPS, dikey senkron kapalı, sunucuyla daha sık haberleşme, daha net doku ve kenar yumuşatma. Önce monitörünün yenileme hızını seç, sonra satırı konsola yapıştır. Kalıcıdır; ekran bir an kararıp geri gelir.</p>
+      <label class="field" for="hz">Monitörünün yenileme hızı
+        <select id="hz">
+          <option value="">Bilmiyorum (bu ayarı ekleme)</option>
+          <option value="60">60 Hz</option>
+          <option value="75">75 Hz</option>
+          <option value="100">100 Hz</option>
+          <option value="120">120 Hz</option>
+          <option value="144">144 Hz</option>
+          <option value="160">160 Hz</option>
+          <option value="165">165 Hz</option>
+          <option value="240">240 Hz</option>
+        </select>
+      </label>
+      <div class="copyrow"><code id="perfcmd"></code><button class="btn" id="copyPerf" type="button">Kopyala</button></div>
+      <p class="muted">Hz değerini bilmiyorsan Windows'ta Ayarlar → Sistem → Ekran → Gelişmiş ekran → "Yenileme hızı"na bak. Yanlış bir değer ekranı siyah bırakabilir; öyle olursa konsola <code>/r_displayRefresh 0; vid_restart</code> yaz. Bilgisayarın zorlanırsa satırdaki <code>r_aaSamples 2</code> kısmını <code>r_aaSamples 1</code> yap.</p>
+    </section>
+
     <section class="card" id="playersCard" hidden>
       <h2>Şu an oyunda</h2>
       <ul class="players" id="players"></ul>
