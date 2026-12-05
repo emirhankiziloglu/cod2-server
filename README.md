@@ -73,7 +73,7 @@ docker-compose.local.yml    Docker Desktop testi
 - **Depar (Shift ile koşma)** (`panel_sprint`, anında): CoD2'de depar yok. Açıkken "nefes tut" tuşu (`+holdbreath`) basılıyken ileri, ayakta ve nişan almadan koşan oyuncunun hızı zk_libcod'un oyuncuya özel `setSpeed` işleviyle artar. Gerçeğe ve yeni CoD oyunlarına yakın ayar varsayılandır:
   - hız artışı %50 (`panel_sprint_pct`, panelden %10–100): CoD2'nin normal koşusu ≈ 4,8 m/sn, teçhizatlı bir askerin deparı ≈ 7 m/sn;
   - hız 0,25 saniyede artarak oturur, birden fırlamaz;
-  - ateş edince depar kesilir, devam etmek için Shift'e yeniden basmak gerekir;
+  - ateş edince depar kesilir, devam etmek için Shift'e yeniden basmak gerekir; şarjör doldururken depar sürer (boş şarjörle ateşe basıp doldurmayı başlatmak da depar kesmez);
   - süre 5 saniye (`panel_sprint_time`, panelden 2–10), dolması yaklaşık iki katı sürer ve yalnızca tuş bırakılınca başlar;
   - CTF'te bayrak taşıyan depar atamaz; kalan dayanıklılık ekranın alt ortasındaki çubukta görünür.
 

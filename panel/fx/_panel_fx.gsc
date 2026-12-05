@@ -341,7 +341,8 @@ resetCounters()
 //   - panel_sprint_pct (default 50): a fit soldier with gear sprints about
 //     1.5x the CoD2 run (190 units/s ~ 4.8 m/s -> ~7 m/s)
 //   - the speed builds up over 0.25 s instead of jumping
-//   - firing ends the sprint; the key has to be pressed again
+//   - firing ends the sprint; the key has to be pressed again (reloading,
+//     even one started by pressing fire on an empty clip, does not)
 //   - panel_sprint_time (default 5 s) of stamina; it refills only once the
 //     key has been let go for half a second, about twice as slowly
 //   - only starting a sprint needs solid ground; a CTF flag carrier cannot
@@ -415,7 +416,12 @@ sprintLoop()
 			needRepress = false;
 		}
 
-		firing = self attackButtonPressed();
+		// Only a real shot ends a sprint. Pressing fire on an empty clip
+		// starts a reload, and holding it during the reload fires nothing:
+		// a soldier can run while reloading.
+		firing = self isFiring();
+		if(!firing && self attackButtonPressed() && !self isReloading() && self getCurrentWeaponClipAmmo() > 0)
+			firing = true;
 		if(isDefined(self.pfx_fakefire))    // tests only
 			firing = self.pfx_fakefire;
 		if(sprinting && firing)
