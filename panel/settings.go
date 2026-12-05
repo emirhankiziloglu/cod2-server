@@ -408,7 +408,7 @@ func loadSettings(path string) (Settings, bool, error) {
 // FunModes are the _panel_fx.gsc fun modes ("" = normal play).
 var FunModes = []GametypeInfo{
 	{"", "Kapalı (normal oyun)", "", true},
-	{"gungame", "Gun Game", "Her öldürmede silahın değişir; 14. silahla öldüren kazanır", true},
+	{"gungame", "Gun Game", "Her öldürmede silahın değişir; 25 silahın hepsini bitiren kazanır", true},
 	{"headshots", "Sadece kafa", "Yalnızca kafaya isabet eden mermiler hasar verir", true},
 	{"pistols", "Sadece tabanca", "Herkes yalnızca tabancayla doğar", true},
 	{"snipers", "Sadece keskin nişancı", "Herkes kendi ulusunun dürbünlü tüfeği ve tabancasıyla doğar", true},

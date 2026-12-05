@@ -60,20 +60,33 @@ init()
 		level.pfx_fun = "";
 	if(level.pfx_fun == "gungame")
 	{
+		// Every stock CoD2 MP gun, all four nations: machine guns and
+		// SMGs first, then rifles, scoped rifles, pistols last.
 		g = [];
 		g[g.size] = "mp44_mp";
+		g[g.size] = "bar_mp";
+		g[g.size] = "bren_mp";
 		g[g.size] = "ppsh_mp";
 		g[g.size] = "thompson_mp";
 		g[g.size] = "mp40_mp";
-		g[g.size] = "bar_mp";
-		g[g.size] = "bren_mp";
+		g[g.size] = "PPS42_mp";
+		g[g.size] = "sten_mp";
+		g[g.size] = "greasegun_mp";
+		g[g.size] = "shotgun_mp";
+		g[g.size] = "m1carbine_mp";
 		g[g.size] = "m1garand_mp";
 		g[g.size] = "g43_mp";
 		g[g.size] = "SVT40_mp";
 		g[g.size] = "kar98k_mp";
+		g[g.size] = "mosin_nagant_mp";
 		g[g.size] = "enfield_mp";
 		g[g.size] = "springfield_mp";
-		g[g.size] = "shotgun_mp";
+		g[g.size] = "kar98k_sniper_mp";
+		g[g.size] = "mosin_nagant_sniper_mp";
+		g[g.size] = "enfield_scope_mp";
+		g[g.size] = "colt_mp";
+		g[g.size] = "webley_mp";
+		g[g.size] = "TT30_mp";
 		g[g.size] = "luger_mp";
 		level.pfx_gg = g;
 		for(i = 0; i < g.size; i++)
@@ -993,6 +1006,24 @@ enforceLoadout()
 		self setLoadout(sniperOf(look), pistolOf(look));
 		break;
 	}
+	self finishSwitch();
+}
+
+// A switchToWeapon right after the weapon was handed over (often mid-fire,
+// on the killing shot) is dropped by the game and the player is left empty-
+// handed until they press 1. Keep asking until the new gun is in hand, for
+// a few seconds at most so a player can still pick their pistol later.
+finishSwitch()
+{
+	if(!isDefined(self.pfx_want))
+		return;
+	if(self getCurrentWeapon() == self.pfx_want || self.pfx_wanttries <= 0)
+	{
+		self.pfx_want = undefined;
+		return;
+	}
+	self.pfx_wanttries--;
+	self switchToWeapon(self.pfx_want);
 }
 
 setLoadout(primary, secondary)
@@ -1024,10 +1055,15 @@ setLoadout(primary, secondary)
 	}
 	if(changed)
 	{
-		if(primary != "none")
-			self switchToWeapon(primary);
-		else if(secondary != "none")
-			self switchToWeapon(secondary);
+		want = primary;
+		if(want == "none")
+			want = secondary;
+		if(want != "none")
+		{
+			self switchToWeapon(want);
+			self.pfx_want = want;
+			self.pfx_wanttries = 20;    // 5 s at the 0.25 s loadout tick
+		}
 	}
 }
 
